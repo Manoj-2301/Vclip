@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="eyebrow">STEP 02 / EDIT & RENDER</div>
+<h1>Clip <em>specs.</em></h1>
+<p class="muted">Review AI-scored moments, layout presets, and word-synced captions, then render your 1080×1920 MP4 clip.</p>
+
+{% for s in specs %}
+<article class="panel spec" style="margin-bottom:1.5rem;">
+  <div class="row" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:0.5rem;">
+    <div>
+      <strong>{{ s.name }}</strong>
+      <span style="margin-left:0.5rem;padding:0.15rem 0.5rem;background:#262635;border-radius:4px;font-size:0.8rem;">{{ s.layout }}</span>
+      {% if s.meta and s.meta.score %}
+        <span style="margin-left:0.4rem;padding:0.15rem 0.5rem;background:#312e81;color:#c7d2fe;border-radius:4px;font-size:0.8rem;">Score: {{ s.meta.score }}</span>
+      {% endif %}
+      {% if s.meta and s.meta.reason %}
+        <span style="margin-left:0.4rem;color:#9ca3af;font-size:0.82rem;">{{ s.meta.reason }}</span>
+      {% endif %}
+    </div>
+    <div style="display:flex;gap:0.5rem;align-items:center;">
+      {% if s.rendered %}
+        <a class="button" href="/renders/{{ s.render_name }}" download style="background:#22c55e;color:#000;text-decoration:none;padding:0.4rem 0.8rem;border-radius:4px;font-weight:bold;">⬇ Download MP4</a>
+      {% endif %}
+      <form method="post" action="/render/{{ s.name }}" style="margin:0;" onsubmit="const b=this.querySelector('button');b.disabled=true;b.textContent='Rendering MP4...';">
+        <button class="button" type="submit">{% if s.rendered %}Re-render{% else %}Render MP4{% endif %}</button>
+      </form>
+    </div>
+  </div>
+
+  {% if s.rendered %}
+    <div style="margin-bottom:1rem;background:#0d0d12;padding:0.5rem;border-radius:6px;text-align:center;">
+      <video controls style="max-height:380px;border-radius:4px;outline:none;" src="/renders/{{ s.render_name }}"></video>
+    </div>
+  {% endif %}
+
+  <pre style="max-height:220px;overflow-y:auto;background:#101016;padding:0.8rem;border-radius:4px;">{{ s.content }}</pre>
+</article>
+{% else %}
+<p>No specs yet. <a href="/upload">Scan a channel, paste a link, or upload a video</a> first.</p>
+{% endfor %}
+{% endblock %}

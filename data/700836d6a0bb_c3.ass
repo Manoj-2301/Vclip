@@ -1,0 +1,25 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,84,&H00FFFFFF,&H0000E6FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,6,2,2,60,60,260,1
+Style: Speaker2,Arial,84,&H00FFE15C,&H0000E6FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,6,2,2,60,60,260,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:00.15,Default,,0,0,0,,{\kf50}YEAH, {\kf44}I'LL {\kf10}GET
+Dialogue: 0,0:00:00.00,0:00:00.71,Default,,0,0,0,,{\kf90}ENOUGH {\kf114}FOR {\kf26}YOU.
+Dialogue: 0,0:00:05.92,0:00:06.92,Speaker2,,0,0,0,,{\kf100}YEAH.
+Dialogue: 0,0:00:13.92,0:00:15.90,Default,,0,0,0,,{\kf100}IT'S {\kf5}OKAY, {\kf70}RIGHT?
+Dialogue: 0,0:00:16.64,0:00:16.98,Default,,0,0,0,,{\kf26}IT'S {\kf8}OKAY.
+Dialogue: 0,0:00:17.22,0:00:17.50,Default,,0,0,0,,{\kf18}IT'S {\kf10}OKAY.
+Dialogue: 0,0:00:34.35,0:00:35.39,Speaker2,,0,0,0,,{\kf22}OH {\kf36}YEAH {\kf46}COME
+Dialogue: 0,0:00:35.39,0:00:35.67,Speaker2,,0,0,0,,{\kf12}ON {\kf10}COME {\kf6}ON
+Dialogue: 0,0:00:35.67,0:00:35.93,Speaker2,,0,0,0,,{\kf10}COME {\kf8}ON {\kf8}COME
+Dialogue: 0,0:00:35.93,0:00:36.35,Speaker2,,0,0,0,,{\kf8}ON {\kf10}COME {\kf24}ON
+Dialogue: 0,0:00:37.57,0:00:37.93,Default,,0,0,0,,{\kf36}OOH

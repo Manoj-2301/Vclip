@@ -1,0 +1,28 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,84,&H00FFFFFF,&H0000E6FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,6,2,2,60,60,260,1
+Style: Speaker2,Arial,84,&H00FFE15C,&H0000E6FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,6,2,2,60,60,260,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:00.80,Default,,0,0,0,,{\kf40}OH, {\kf40}GOD.
+Dialogue: 0,0:00:01.36,0:00:01.96,Default,,0,0,0,,{\kf30}NO, {\kf16}PLEASE.
+Dialogue: 0,0:00:02.28,0:00:02.94,Default,,0,0,0,,{\kf26}WAIT, {\kf16}WHAT {\kf6}ABOUT
+Dialogue: 0,0:00:02.94,0:00:03.56,Default,,0,0,0,,{\kf16}MY {\kf10}CUP {\kf36}CAR?
+Dialogue: 0,0:00:03.70,0:00:04.30,Default,,0,0,0,,{\kf10}WE'LL {\kf26}CALL {\kf24}IN
+Dialogue: 0,0:00:04.30,0:00:04.80,Default,,0,0,0,,{\kf16}TO {\kf16}GET {\kf18}IT
+Dialogue: 0,0:00:04.80,0:00:04.98,Default,,0,0,0,,{\kf18}TO {\kf5}HIM.
+Dialogue: 0,0:00:05.00,0:00:05.30,Default,,0,0,0,,{\kf8}DO {\kf5}YOU {\kf18}KNOW
+Dialogue: 0,0:00:05.30,0:00:06.52,Default,,0,0,0,,{\kf26}MY {\kf30}FUCKING {\kf66}FATHER
+Dialogue: 0,0:00:06.52,0:00:06.80,Default,,0,0,0,,{\kf28}IS?
+Dialogue: 0,0:00:06.90,0:00:07.05,Default,,0,0,0,,{\kf12}OH!
+Dialogue: 0,0:00:11.04,0:00:17.59,Speaker2,,0,0,0,,{\kf40}I {\kf40}GOT {\kf18}YOU.
+Dialogue: 0,0:00:17.85,0:00:20.96,Speaker2,,0,0,0,,{\kf40}I {\kf12}GOT {\kf22}YOU.
+Dialogue: 0,0:00:28.86,0:00:29.26,Default,,0,0,0,,{\kf40}YES.

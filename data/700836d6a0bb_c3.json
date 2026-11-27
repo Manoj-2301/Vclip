@@ -1,0 +1,71 @@
+{
+  "src": "uploads/700836d6a0bb.mp4",
+  "out": "clip_700836d6a0bb_c3.mp4",
+  "credit": "@creator",
+  "layout": "blurred",
+  "track_target": "person",
+  "safe_zone": "all",
+  "facecam": [
+    0,
+    210,
+    332,
+    298
+  ],
+  "head": [
+    88.61112976074219,
+    269.3425909423828,
+    393.92608642578125
+  ],
+  "game": [
+    0,
+    0,
+    1280,
+    720
+  ],
+  "facecam_settings": {
+    "enabled": true,
+    "auto_detect": true,
+    "manual_rect": "",
+    "ratio": 28.0,
+    "position": "top",
+    "tracking_sensitivity": 0.3,
+    "rounded_corners": false,
+    "border": true
+  },
+  "gameplay_settings": {
+    "h_offset": 0.0,
+    "bg_blur": false,
+    "scale": 1.0,
+    "mask_enabled": true,
+    "mask_rect": ""
+  },
+  "teaser": {
+    "start": 1296.25,
+    "end": 1299.25
+  },
+  "teaser_text": "COME ON COME ON",
+  "keep": [
+    [
+      1299.25,
+      1341.25
+    ]
+  ],
+  "ass_subtitles": "data/700836d6a0bb_c3.ass",
+  "subtitles": "",
+  "audio": {
+    "volume": 1.0,
+    "speed": 1.0,
+    "mute_all": false,
+    "mute_ranges": "",
+    "fade_in": 0.2,
+    "fade_out": 0.2,
+    "loudnorm": true,
+    "dub_text": "",
+    "dub_model": ""
+  },
+  "volume": 1.0,
+  "moment_meta": {
+    "score": 68.2,
+    "reason": "repeated hype build-up with rising tension"
+  }
+}

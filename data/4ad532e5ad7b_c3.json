@@ -1,0 +1,71 @@
+{
+  "src": "uploads/4ad532e5ad7b.mp4",
+  "out": "clip_4ad532e5ad7b_c3.mp4",
+  "credit": "@creator",
+  "layout": "blurred",
+  "track_target": "person",
+  "safe_zone": "all",
+  "facecam": [
+    0,
+    210,
+    332,
+    298
+  ],
+  "head": [
+    84.37218475341797,
+    270.51029205322266,
+    392.1029754638672
+  ],
+  "game": [
+    0,
+    0,
+    1280,
+    720
+  ],
+  "facecam_settings": {
+    "enabled": true,
+    "auto_detect": true,
+    "manual_rect": "",
+    "ratio": 28.0,
+    "position": "top",
+    "tracking_sensitivity": 0.3,
+    "rounded_corners": false,
+    "border": true
+  },
+  "gameplay_settings": {
+    "h_offset": 0.0,
+    "bg_blur": false,
+    "scale": 1.0,
+    "mask_enabled": true,
+    "mask_rect": ""
+  },
+  "teaser": {
+    "start": 448.2,
+    "end": 451.2
+  },
+  "teaser_text": "CLUTCH OR COPE",
+  "keep": [
+    [
+      451.2,
+      493.2
+    ]
+  ],
+  "ass_subtitles": "data/4ad532e5ad7b_c3.ass",
+  "subtitles": "",
+  "audio": {
+    "volume": 1.0,
+    "speed": 1.0,
+    "mute_all": false,
+    "mute_ranges": "",
+    "fade_in": 0.2,
+    "fade_out": 0.2,
+    "loudnorm": true,
+    "dub_text": "",
+    "dub_model": ""
+  },
+  "volume": 1.0,
+  "moment_meta": {
+    "score": 71.0,
+    "reason": "emotional swing from panic to victory"
+  }
+}

@@ -1,0 +1,32 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,84,&H00FFFFFF,&H0000E6FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,6,2,2,60,60,260,1
+Style: Speaker2,Arial,84,&H00FFE15C,&H0000E6FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,6,2,2,60,60,260,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:00.15,Speaker2,,0,0,0,,{\kf92}THEY {\kf16}ARE {\kf24}GETTING
+Dialogue: 0,0:00:00.00,0:00:00.15,Speaker2,,0,0,0,,{\kf86}UP
+Dialogue: 0,0:00:00.00,0:00:01.90,Speaker2,,0,0,0,,{\kf116}RIGHT {\kf74}HERE.
+Dialogue: 0,0:00:06.29,0:00:07.57,Default,,0,0,0,,{\kf128}YEAH.
+Dialogue: 0,0:00:14.21,0:00:16.57,Speaker2,,0,0,0,,{\kf128}IT'S {\kf5}OKAY, {\kf108}RIGHT?
+Dialogue: 0,0:00:17.27,0:00:17.42,Speaker2,,0,0,0,,{\kf12}IS {\kf5}IT {\kf5}GETTING
+Dialogue: 0,0:00:17.39,0:00:17.54,Speaker2,,0,0,0,,{\kf5}RIGHT?
+Dialogue: 0,0:00:17.39,0:00:17.67,Speaker2,,0,0,0,,{\kf5}AND {\kf16}IT'S {\kf12}OKAY.
+Dialogue: 0,0:00:17.89,0:00:20.57,Speaker2,,0,0,0,,{\kf16}IT'S {\kf14}OKAY, {\kf20}RIGHT?
+Dialogue: 0,0:00:21.31,0:00:22.47,Speaker2,,0,0,0,,{\kf116}IT'S {\kf5}OKAY.
+Dialogue: 0,0:00:22.47,0:00:22.69,Speaker2,,0,0,0,,{\kf22}IT'S {\kf5}OKAY.
+Dialogue: 0,0:00:22.69,0:00:22.84,Speaker2,,0,0,0,,{\kf5}WHAT {\kf5}IS {\kf12}IT?
+Dialogue: 0,0:00:23.91,0:00:26.07,Speaker2,,0,0,0,,{\kf64}IT'S {\kf152}OKAY.
+Dialogue: 0,0:00:34.78,0:00:36.04,Default,,0,0,0,,{\kf46}OH {\kf22}YEAH {\kf58}COME
+Dialogue: 0,0:00:36.04,0:00:36.32,Default,,0,0,0,,{\kf12}ON {\kf6}COME {\kf10}ON
+Dialogue: 0,0:00:36.32,0:00:36.56,Default,,0,0,0,,{\kf10}COME {\kf6}ON {\kf8}COME
+Dialogue: 0,0:00:36.56,0:00:36.92,Default,,0,0,0,,{\kf12}ON {\kf8}COME {\kf16}ON
+Dialogue: 0,0:00:42.76,0:00:43.08,Speaker2,,0,0,0,,{\kf32}OH

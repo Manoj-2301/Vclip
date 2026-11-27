@@ -1,0 +1,71 @@
+{
+  "src": "uploads/700836d6a0bb.mp4",
+  "out": "clip_700836d6a0bb_c2.mp4",
+  "credit": "@creator",
+  "layout": "blurred",
+  "track_target": "person",
+  "safe_zone": "all",
+  "facecam": [
+    0,
+    192,
+    340,
+    324
+  ],
+  "head": [
+    87.03311920166016,
+    265.05086181640627,
+    395.4572357177734
+  ],
+  "game": [
+    0,
+    0,
+    1280,
+    720
+  ],
+  "facecam_settings": {
+    "enabled": true,
+    "auto_detect": true,
+    "manual_rect": "",
+    "ratio": 28.0,
+    "position": "top",
+    "tracking_sensitivity": 0.3,
+    "rounded_corners": false,
+    "border": true
+  },
+  "gameplay_settings": {
+    "h_offset": 0.0,
+    "bg_blur": false,
+    "scale": 1.0,
+    "mask_enabled": true,
+    "mask_rect": ""
+  },
+  "teaser": {
+    "start": 1362.1,
+    "end": 1365.1
+  },
+  "teaser_text": "SO SMOOTH",
+  "keep": [
+    [
+      1365.1,
+      1407.1
+    ]
+  ],
+  "ass_subtitles": "data/700836d6a0bb_c2.ass",
+  "subtitles": "",
+  "audio": {
+    "volume": 1.0,
+    "speed": 1.0,
+    "mute_all": false,
+    "mute_ranges": "",
+    "fade_in": 0.2,
+    "fade_out": 0.2,
+    "loudnorm": true,
+    "dub_text": "",
+    "dub_model": ""
+  },
+  "volume": 1.0,
+  "moment_meta": {
+    "score": 69.7,
+    "reason": "strong reaction to a smooth play"
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "src": "uploads/700836d6a0bb.mp4",
+  "out": "clip_700836d6a0bb_c1.mp4",
+  "credit": "@creator",
+  "layout": "blurred",
+  "track_target": "person",
+  "safe_zone": "all",
+  "facecam": [
+    0,
+    210,
+    332,
+    298
+  ],
+  "head": [
+    84.47985076904297,
+    270.704638671875,
+    391.79541015625
+  ],
+  "game": [
+    0,
+    0,
+    1280,
+    720
+  ],
+  "facecam_settings": {
+    "enabled": true,
+    "auto_detect": true,
+    "manual_rect": "",
+    "ratio": 28.0,
+    "position": "top",
+    "tracking_sensitivity": 0.3,
+    "rounded_corners": false,
+    "border": true
+  },
+  "gameplay_settings": {
+    "h_offset": 0.0,
+    "bg_blur": false,
+    "scale": 1.0,
+    "mask_enabled": true,
+    "mask_rect": ""
+  },
+  "teaser": {
+    "start": 448.16,
+    "end": 451.16
+  },
+  "teaser_text": "I GOT YOU YES",
+  "keep": [
+    [
+      451.16,
+      493.16
+    ]
+  ],
+  "ass_subtitles": "data/700836d6a0bb_c1.ass",
+  "subtitles": "",
+  "audio": {
+    "volume": 1.0,
+    "speed": 1.0,
+    "mute_all": false,
+    "mute_ranges": "",
+    "fade_in": 0.2,
+    "fade_out": 0.2,
+    "loudnorm": true,
+    "dub_text": "",
+    "dub_model": ""
+  },
+  "volume": 1.0,
+  "moment_meta": {
+    "score": 69.9,
+    "reason": "high-emotion clutch yell with big reaction"
+  }
+}

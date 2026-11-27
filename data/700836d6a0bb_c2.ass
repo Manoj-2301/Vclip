@@ -1,0 +1,25 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,84,&H00FFFFFF,&H0000E6FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,6,2,2,60,60,260,1
+Style: Speaker2,Arial,84,&H00FFE15C,&H0000E6FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,6,2,2,60,60,260,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:02.36,Default,,0,0,0,,{\kf36}YOU {\kf36}GO {\kf16}SHIT
+Dialogue: 0,0:00:02.36,0:00:02.80,Default,,0,0,0,,{\kf14}OFF {\kf10}A {\kf20}LADDER
+Dialogue: 0,0:00:02.80,0:00:03.28,Default,,0,0,0,,{\kf32}THAT'S {\kf16}TOUGH
+Dialogue: 0,0:00:12.81,0:00:14.77,Speaker2,,0,0,0,,{\kf110}OH {\kf70}MY {\kf16}GOD
+Dialogue: 0,0:00:14.77,0:00:15.59,Speaker2,,0,0,0,,{\kf24}SO {\kf28}SMOOTH {\kf30}CHAT
+Dialogue: 0,0:00:15.59,0:00:18.69,Speaker2,,0,0,0,,{\kf94}SIX {\kf32}BANDS {\kf184}13000
+Dialogue: 0,0:00:18.69,0:00:22.51,Speaker2,,0,0,0,,{\kf98}THAT'S {\kf10}GOT {\kf40}18
+Dialogue: 0,0:00:22.51,0:00:23.06,Speaker2,,0,0,0,,{\kf55}BANDS
+Dialogue: 0,0:00:30.47,0:00:33.03,Default,,0,0,0,,{\kf110}OH {\kf110}NO {\kf36}NO
+Dialogue: 0,0:00:33.03,0:00:35.86,Default,,0,0,0,,{\kf96}IT'S {\kf10}RIGHT {\kf20}RIGHT
+Dialogue: 0,0:00:35.86,0:00:36.41,Default,,0,0,0,,{\kf55}HERE

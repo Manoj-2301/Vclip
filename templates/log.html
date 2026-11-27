@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="eyebrow">STEP 04 / ANALYTICS</div>
+<h1>Log a <em>post.</em></h1>
+<p class="muted">Enter only metrics you can verify in the platform dashboard. Leave unavailable values blank.</p>
+
+<form class="panel" method="post" style="margin-top:16px;">
+  <div class="grid-3">
+    {% for f in fields %}
+    <div>
+      <label class="field-label" for="field-{{ f }}">{{ f }}{% if f in
+        ['platform','streamer','hook','plays','shares','status'] %} *{% endif %}</label>
+      <input id="field-{{ f }}" type="text" name="{{ f }}" placeholder="{{ f }}" {% if f in
+        ['platform','streamer','hook','plays','shares','status'] %}required{% endif %}>
+    </div>
+    {% endfor %}
+  </div>
+  <div style="margin-top:18px;display:flex;justify-content:flex-end;">
+    <button class="button" type="submit">Save scoreboard row</button>
+  </div>
+</form>
+{% endblock %}

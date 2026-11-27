@@ -1,0 +1,24 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,84,&H00FFFFFF,&H0000E6FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,6,2,2,60,60,260,1
+Style: Speaker2,Arial,84,&H00FFE15C,&H0000E6FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,6,2,2,60,60,260,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:00.15,Speaker2,,0,0,0,,{\kf20}CAR {\kf22}CHAT {\kf56}THEY
+Dialogue: 0,0:00:00.00,0:00:00.15,Speaker2,,0,0,0,,{\kf10}KNOW {\kf12}THAT {\kf22}CAR
+Dialogue: 0,0:00:00.00,0:00:15.33,Speaker2,,0,0,0,,{\kf20}NO {\kf64}AS {\kf10}AN
+Dialogue: 0,0:00:15.33,0:00:15.73,Speaker2,,0,0,0,,{\kf10}ARM {\kf10}OF {\kf20}VEHICLE
+Dialogue: 0,0:00:15.73,0:00:16.47,Speaker2,,0,0,0,,{\kf34}OH {\kf6}MY {\kf34}GOSH
+Dialogue: 0,0:00:16.47,0:00:17.29,Speaker2,,0,0,0,,{\kf54}OH {\kf8}MY {\kf20}GOSH
+Dialogue: 0,0:00:17.29,0:00:17.71,Speaker2,,0,0,0,,{\kf24}OH {\kf5}MY {\kf18}GOSH
+Dialogue: 0,0:00:17.71,0:00:37.03,Speaker2,,0,0,0,,{\kf12}GOSH {\kf48}I'M {\kf5}A
+Dialogue: 0,0:00:37.03,0:00:37.63,Speaker2,,0,0,0,,{\kf16}CASH {\kf12}IN {\kf32}PERSONAL
+Dialogue: 0,0:00:37.63,0:00:45.00,Speaker2,,0,0,0,,{\kf82}CASH {\kf12}IN {\kf16}FIRST

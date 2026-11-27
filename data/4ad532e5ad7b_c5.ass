@@ -1,0 +1,20 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,84,&H00FFFFFF,&H0000E6FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,6,2,2,60,60,260,1
+Style: Speaker2,Arial,84,&H00FFE15C,&H0000E6FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,6,2,2,60,60,260,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:14.56,Speaker2,,0,0,0,,{\kf40}NO, {\kf12}BRO. {\kf6}THERE'S
+Dialogue: 0,0:00:14.56,0:00:15.72,Speaker2,,0,0,0,,{\kf14}NO {\kf20}WAY. {\kf40}THERE'S
+Dialogue: 0,0:00:15.72,0:00:16.88,Speaker2,,0,0,0,,{\kf26}NO {\kf30}WAY {\kf60}THAT
+Dialogue: 0,0:00:21.68,0:00:22.66,Speaker2,,0,0,0,,{\kf20}CAR {\kf38}CHAT. {\kf22}THEY
+Dialogue: 0,0:00:24.58,0:00:25.02,Speaker2,,0,0,0,,{\kf12}KNOW {\kf10}THAT {\kf22}CAR.
+Dialogue: 0,0:00:25.14,0:00:25.29,Speaker2,,0,0,0,,{\kf10}NO
