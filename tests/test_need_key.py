@@ -1,9 +1,9 @@
 """No working AI key, no clipping: videos and uploads are refused with what to do, nothing is picked from the sound,
 and a model list only offers models the key can use. Runs against the code directly, with its own empty data folder."""
 import os, sys, tempfile
-os.environ["PEAKCUT_DATA"] = tempfile.mkdtemp(prefix="pc-needkey-")
-os.environ.update(DATABASE_URL="", PEAKCUT_ACCOUNTS="0", PEAKCUT_PUBLIC_URL="http://127.0.0.1:8765", PEAKCUT_AI_KEY="",
-                  PEAKCUT_AI_KEY_FILE="", PEAKCUT_AI_MODELS="", PEAKCUT_AI_PROVIDER="", PEAKCUT_UPDATE_CHECK="0")
+os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-needkey-")
+os.environ.update(DATABASE_URL="", VCLIP_ACCOUNTS="0", VCLIP_PUBLIC_URL="http://127.0.0.1:8765", VCLIP_AI_KEY="",
+                  VCLIP_AI_KEY_FILE="", VCLIP_AI_MODELS="", VCLIP_AI_PROVIDER="", VCLIP_UPDATE_CHECK="0")
 sys.path.insert(0, ".")
 from unittest.mock import patch
 

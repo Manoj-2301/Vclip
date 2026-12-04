@@ -1,11 +1,11 @@
 """Clip anyway: when the AI finds nothing clip-worthy in a video, the person can ask again and get the best moments
 there are. The transcript is reused (not written again) and the AI is told it must return moments. Nothing is ever
-picked from the sound. With PEAKCUT_TIDY=1 a video with no clips keeps
+picked from the sound. With VCLIP_TIDY=1 a video with no clips keeps
 its source a few days so this works. The slow parts (video, audio, the AI) are replaced by stand-ins."""
 import json, os, sys, tempfile, time
-os.environ["PEAKCUT_DATA"] = tempfile.mkdtemp(prefix="pc-anyway-")
-os.environ.update(DATABASE_URL="", PEAKCUT_VERIFY_EMAIL="0", PEAKCUT_KEEP_SOURCE="0", PEAKCUT_TIDY="1",
-                  PEAKCUT_AI_PROVIDER="ollama", PEAKCUT_AI_MODELS="test-model", PEAKCUT_AI_BASE_URL="http://127.0.0.1:9/v1")
+os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-anyway-")
+os.environ.update(DATABASE_URL="", VCLIP_VERIFY_EMAIL="0", VCLIP_KEEP_SOURCE="0", VCLIP_TIDY="1",
+                  VCLIP_AI_PROVIDER="ollama", VCLIP_AI_MODELS="test-model", VCLIP_AI_BASE_URL="http://127.0.0.1:9/v1")
 sys.path.insert(0, ".")
 from pathlib import Path   # noqa: E402
 import numpy as np   # noqa: E402

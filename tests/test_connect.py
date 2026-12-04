@@ -2,10 +2,10 @@
 stand-ins answering the way their documentation says, so nothing leaves this machine."""
 import json, os, sys, tempfile, time
 from urllib.parse import parse_qs, urlparse
-os.environ["PEAKCUT_DATA"] = tempfile.mkdtemp(prefix="pc-connect-")
-os.environ.update(DATABASE_URL="", PEAKCUT_ACCOUNTS="1", PEAKCUT_PUBLIC_URL="https://clips.example.com", PEAKCUT_VERIFY_EMAIL="0",
-                  GOOGLE_CLIENT_ID="", GOOGLE_CLIENT_SECRET="", GOOGLE_CLIENT_FILE="", PEAKCUT_IG_APP_ID="", PEAKCUT_IG_APP_SECRET="",
-                  PEAKCUT_TIKTOK_CLIENT_KEY="", PEAKCUT_TIKTOK_CLIENT_SECRET="")
+os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-connect-")
+os.environ.update(DATABASE_URL="", VCLIP_ACCOUNTS="1", VCLIP_PUBLIC_URL="https://clips.example.com", VCLIP_VERIFY_EMAIL="0",
+                  GOOGLE_CLIENT_ID="", GOOGLE_CLIENT_SECRET="", GOOGLE_CLIENT_FILE="", VCLIP_IG_APP_ID="", VCLIP_IG_APP_SECRET="",
+                  VCLIP_TIKTOK_CLIENT_KEY="", VCLIP_TIKTOK_CLIENT_SECRET="")
 sys.path.insert(0, ".")
 from pathlib import Path
 import sqlalchemy as sa
@@ -293,5 +293,5 @@ check("...and that person's Instagram account is gone", any(x["id"] == fbacc["id
 check("...while other accounts stay", any(x["platform"] == "tiktok" for x in b.get("/api/accounts").json()), True)
 
 print("ALL PASSED" if not fails else f"{len(fails)} failed")
-import shutil; db.engine.dispose(); shutil.rmtree(os.environ["PEAKCUT_DATA"], ignore_errors=True)
+import shutil; db.engine.dispose(); shutil.rmtree(os.environ["VCLIP_DATA"], ignore_errors=True)
 sys.exit(1 if fails else 0)

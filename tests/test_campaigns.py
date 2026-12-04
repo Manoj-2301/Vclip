@@ -1,8 +1,8 @@
 """The Campaigns page: campaigns are read out of Content Rewards' public page, tidied, and shown; a page that has
 changed shape or can't be reached gives a plain message. Their site is replaced by a stand-in page here."""
 import json, os, sys, tempfile
-os.environ["PEAKCUT_DATA"] = tempfile.mkdtemp(prefix="pc-camps-")
-os.environ.update(DATABASE_URL="", PEAKCUT_VERIFY_EMAIL="0")
+os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-camps-")
+os.environ.update(DATABASE_URL="", VCLIP_VERIFY_EMAIL="0")
 sys.path.insert(0, ".")
 from fastapi.testclient import TestClient   # noqa: E402
 from studio import auth, campaigns, creators, ctx, db, discover, server   # noqa: E402
@@ -35,7 +35,7 @@ check("when it started is kept, so the newest can be shown first", (a["launched"
 check("only real platforms are kept", a["platforms"], ["Instagram", "TikTok", "YouTube"])
 check("a prize pool campaign is marked as one", (b["pool"], b["rate"]), (True, 0.0))
 check("its page on their site", a["url"], "https://contentrewards.com/c/campaigns/" + A)
-check("campaign art comes through PeakCut's own address", a["thumb"].startswith("/api/discover/img?u=https%3A%2F%2Fcrusercontent.com"))
+check("campaign art comes through VClip's own address", a["thumb"].startswith("/api/discover/img?u=https%3A%2F%2Fcrusercontent.com"))
 check("pictures from anywhere else are not passed on", a["logo"], "")
 check("a page with nothing in it gives no campaigns", campaigns.parse("<html>hello</html>"), [])
 
@@ -130,7 +130,7 @@ check("adding the same campaign again doesn't double it", (len(r.json()["creator
 r = add_ready(URL, json={"name": "  My brand deal ", "url": "javascript:alert(1)", "rate": "2.5", "brief": "Post daily.\r\nUse #brand #AD", "thumb": "https://evil.example.com/x.png", "id": ""}, headers=H)
 hand = r.json()["campaign"]
 check("a campaign can be set up by hand (Clipster, a brand deal)", (r.status_code, hand["name"], hand["rate"], hand["brief"], hand["id"]), (200, "My brand deal", 2.5, "Post daily.\nUse #brand #AD", ""))
-check("...only a real link and PeakCut's own picture address are kept", (hand["url"], hand["thumb"]), ("", ""))
+check("...only a real link and VClip's own picture address are kept", (hand["url"], hand["thumb"]), ("", ""))
 check("...with the hashtags of its own brief", (r.json()["tags"], hand["hashtags"]), (["brand", "AD"], ["brand", "AD"]))
 check("a campaign needs a name", cl.post(URL, json={"name": " ", "brief": "x"}, headers=H).status_code, 400)
 check("a campaign that isn't listed is refused", cl.post(URL, json={"id": "ffffffff-ffff-4fff-8fff-ffffffffffff"}, headers=H).status_code, 404)

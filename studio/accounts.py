@@ -70,8 +70,8 @@ def _write(name, data):
 # ------------------------------------------------------------------ the server's apps with each platform
 # name -> (what the platform calls the id, what it calls the secret, .env names for both)
 APPS = {"google": ("Client ID", "Client secret", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"),
-        "instagram": ("Instagram app ID", "Instagram app secret", "PEAKCUT_IG_APP_ID", "PEAKCUT_IG_APP_SECRET"),
-        "tiktok": ("Client key", "Client secret", "PEAKCUT_TIKTOK_CLIENT_KEY", "PEAKCUT_TIKTOK_CLIENT_SECRET")}
+        "instagram": ("Instagram app ID", "Instagram app secret", "VCLIP_IG_APP_ID", "VCLIP_IG_APP_SECRET"),
+        "tiktok": ("Client key", "Client secret", "VCLIP_TIKTOK_CLIENT_KEY", "VCLIP_TIKTOK_CLIENT_SECRET")}
 APP_FOR = {"youtube": "google", "instagram": "instagram", "tiktok": "tiktok"}
 _apps_seen = {"at": None, "data": {}}
 
@@ -107,9 +107,9 @@ def app_keys(name: str) -> tuple:
 
 
 def ig_config() -> str:
-    """The Facebook login configuration id for Instagram (set in the dashboard or PEAKCUT_IG_CONFIG_ID). When there
+    """The Facebook login configuration id for Instagram (set in the dashboard or VCLIP_IG_CONFIG_ID). When there
     is one, Instagram connects through Facebook login; without it, through Instagram's own login."""
-    return str((_apps_saved().get("instagram") or {}).get("config") or config.env("PEAKCUT_IG_CONFIG_ID") or "").strip()
+    return str((_apps_saved().get("instagram") or {}).get("config") or config.env("VCLIP_IG_CONFIG_ID") or "").strip()
 
 
 def app_open(platform: str) -> bool:

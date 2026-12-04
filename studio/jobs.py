@@ -859,7 +859,7 @@ def render_one(job, clip, words):
     save(job)
 
 
-CLIP_MINUTES = float(config.env("PEAKCUT_CLIP_MINUTES", "15"))     # the longest one clip may take to make
+CLIP_MINUTES = float(config.env("VCLIP_CLIP_MINUTES", "15"))     # the longest one clip may take to make
 
 
 def _wait_for_clips(job, futures, began, workers):
@@ -915,7 +915,7 @@ def _source_files(job) -> list:
 
 
 def tidies_sources() -> bool:
-    """May VClip tidy people's files by itself? Off unless PEAKCUT_TIDY=1: then whole videos are deleted once their
+    """May VClip tidy people's files by itself? Off unless VCLIP_TIDY=1: then whole videos are deleted once their
     clips are made (each clip keeps its own stretch), clip stretches sharper than 1080p are made 1080p after a few
     days, and leftover stream pieces of finished recordings are deleted. Off, nothing is ever deleted or re-encoded."""
     return bool(getattr(config, "TIDY", False))
@@ -927,7 +927,7 @@ def slim(job, audio=None) -> int:
 
     A clip's stretch is cut without re-encoding, which lands on a keyframe a little before the asked time; where
     it really starts is found by matching its sound against the whole video's, as for long videos. If any clip's
-    stretch cannot be made, the whole video is left alone. Only with PEAKCUT_TIDY=1."""
+    stretch cannot be made, the whole video is left alone. Only with VCLIP_TIDY=1."""
     if not tidies_sources() or job.get("kind") == "live":
         return 0
     if not job.get("clips") and time.time() - float(job.get("empty_since") or 0) < KEEP_EMPTY_DAYS * 86400:
@@ -992,7 +992,7 @@ SHRINK_DAYS = 3
 def shrink_stretches(job) -> int:
     """A finished video's clips keep their stretch of the source so they can be re-made. Fetched sharper than 1080p
     for a style that zooms in, after SHRINK_DAYS each is made 1080p (same moments, same timing), so high quality
-    rarely stays on the disk for long. Bytes freed. Only with PEAKCUT_TIDY=1."""
+    rarely stays on the disk for long. Bytes freed. Only with VCLIP_TIDY=1."""
     if not tidies_sources():
         return 0
     freed = 0
@@ -1023,7 +1023,7 @@ def housekeep() -> dict:
     and the stream pieces left behind by recordings that a restart interrupted. Clips are never touched."""
     from . import live
     out = {"videos": 0, "recordings": 0, "bytes": 0}
-    if not tidies_sources():             # off unless PEAKCUT_TIDY=1: nobody's files are touched
+    if not tidies_sources():             # off unless VCLIP_TIDY=1: nobody's files are touched
         return out
     for job in all_jobs():
         try:
@@ -1232,22 +1232,8 @@ def _run_job(job):
     fetch = ThreadPoolExecutor(1)
     video = None
     if src["type"] == "url":
-        meta = media.info(src["url"])
-        if meta["kind"] != "video":
-            raise RuntimeError("That link is a channel or playlist, not a single video. Paste the link of one video.")
-        if ((o["range_end"] or meta["duration"]) - (o["range_start"] or 0)) > config.MAX_VIDEO_HOURS * 3600:
-            raise RuntimeError(f"That is longer than {config.MAX_VIDEO_HOURS:g} hours. Choose a shorter part of it under Options.")
-        if meta["is_live"]:
-            raise RuntimeError("This link is a live stream, so it would never finish downloading. Open the creator, "
-                               "put this link under Setup, and press Start recording instead.")
-        _set(job, title=meta["title"], uploader=meta["uploader"], duration=meta["duration"])
-        if not job.get("thumb") and media.save_thumb(d, url=src["url"]):
-            _set(job, thumb=True)
-        usage.set_context(job["creator"], meta["title"])
-        span = (o["range_end"] or meta["duration"]) - (o["range_start"] or 0)
         # [cobalt-exp] Cap download resolution at config.MAX_QUALITY (1080p default) so b-cam uses fast 1080p avc1 + full download
         dl_q = min(int(o["quality"]), config.MAX_QUALITY) if config.MAX_QUALITY > 0 else int(o["quality"])
-        pieces = span > LONG_VIDEO or meta["duration"] <= 0 or dl_q > 1080
         seen = [-1.0]
 
         def got(p):                       # the bar moves in whole percents: no need to save the file a hundred times a second
@@ -1255,15 +1241,51 @@ def _run_job(job):
                 seen[0] = p
                 _set(job, progress=0.03 + 0.1 * p)
 
-        cobalt_src = media.download_cobalt(src["url"], d, dl_q, got) if (not pieces and config.COBALT_URL) else None  # [cobalt-exp]
-        if cobalt_src:
+        cobalt_src = None
+        try:
+            meta = media.info(src["url"])
+        except Exception as info_err:  # [cobalt-exp] When yt-dlp hits YouTube bot/403 refusal, try Cobalt directly before failing
+            if not (config.COBALT_URL and (isinstance(info_err, media.YouTubeBlocked) or media.note_refusal(src["url"], info_err))):
+                raise
+            oem = media._oembed(src["url"]) if media.is_youtube(src["url"]) else {}
+            if oem.get("is_live"):
+                raise RuntimeError("This link is a live stream, so it would never finish downloading. Open the creator, "
+                                   "put this link under Setup, and press Start recording instead.") from info_err
+            cobalt_src = media.download_cobalt(src["url"], d, dl_q, got)
+            if not cobalt_src:
+                raise
             info = media.probe(cobalt_src)
-            job.update(source_path=str(cobalt_src), width=info["width"], height=info["height"])
-            audio_file = cobalt_src
-        else:
-            if not pieces:  # shorter video: fetch all of it in the background while the audio is worked on
-                video = fetch.submit(media.download, src["url"], d, dl_q)
-            audio_file = media.download_audio(src["url"], d, got)
+            if ((o["range_end"] or info["duration"]) - (o["range_start"] or 0)) > config.MAX_VIDEO_HOURS * 3600:
+                raise RuntimeError(f"That is longer than {config.MAX_VIDEO_HOURS:g} hours. Choose a shorter part of it under Options.")
+            _set(job, title=oem.get("title") or job.get("title") or src["url"], uploader=oem.get("uploader") or "",
+                 duration=info["duration"], width=info["width"], height=info["height"], source_path=str(cobalt_src))
+            if not job.get("thumb") and (media.save_thumb(d, url=src["url"]) or media.save_thumb(d, video=cobalt_src)):
+                _set(job, thumb=True)
+            usage.set_context(job["creator"], job["title"])
+            pieces, audio_file = False, cobalt_src
+        if not cobalt_src:
+            if meta["kind"] != "video":
+                raise RuntimeError("That link is a channel or playlist, not a single video. Paste the link of one video.")
+            if ((o["range_end"] or meta["duration"]) - (o["range_start"] or 0)) > config.MAX_VIDEO_HOURS * 3600:
+                raise RuntimeError(f"That is longer than {config.MAX_VIDEO_HOURS:g} hours. Choose a shorter part of it under Options.")
+            if meta["is_live"]:
+                raise RuntimeError("This link is a live stream, so it would never finish downloading. Open the creator, "
+                                   "put this link under Setup, and press Start recording instead.")
+            _set(job, title=meta["title"], uploader=meta["uploader"], duration=meta["duration"])
+            if not job.get("thumb") and media.save_thumb(d, url=src["url"]):
+                _set(job, thumb=True)
+            usage.set_context(job["creator"], meta["title"])
+            span = (o["range_end"] or meta["duration"]) - (o["range_start"] or 0)
+            pieces = span > LONG_VIDEO or meta["duration"] <= 0 or dl_q > 1080
+            cobalt_src = media.download_cobalt(src["url"], d, dl_q, got) if (not pieces and config.COBALT_URL) else None  # [cobalt-exp]
+            if cobalt_src:
+                info = media.probe(cobalt_src)
+                job.update(source_path=str(cobalt_src), width=info["width"], height=info["height"])
+                audio_file = cobalt_src
+            else:
+                if not pieces:  # shorter video: fetch all of it in the background while the audio is worked on
+                    video = fetch.submit(media.download, src["url"], d, dl_q)
+                audio_file = media.download_audio(src["url"], d, got)
     else:
         pieces, audio_file = False, Path(src["path"])
         info = media.probe(audio_file)
@@ -1509,7 +1531,7 @@ def _run_job(job):
     # Tidying up comes after "ready": the clips are done and announced the moment the last one is made, and only
     # then is the whole video cut down to each clip's own stretch (which can take a while on a long video).
     try:
-        slim(job, audio)                 # only the clips are kept from here on (only with PEAKCUT_TIDY=1)
+        slim(job, audio)                 # only the clips are kept from here on (only with VCLIP_TIDY=1)
     except Exception:  # noqa: BLE001 - the video is done either way; housekeeping tries again later
         traceback.print_exc()
     del audio

@@ -3,7 +3,7 @@ a new video takes the template picked for it, else its streamer's, else the defa
 (so changing the template later leaves it alone); streamers from before templates keep their old look; and the
 renderer draws every ready-made template."""
 import os, sys, tempfile
-os.environ["PEAKCUT_DATA"] = tempfile.mkdtemp(prefix="pc-tpl-"); os.environ["DATABASE_URL"] = ""
+os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-tpl-"); os.environ["DATABASE_URL"] = ""
 sys.path.insert(0, ".")
 from studio import auth, creators, ctx, db, jobs, render, templates   # noqa: E402
 db.init()
@@ -132,11 +132,11 @@ with ctx.as_user(u.id):
     check("a style keeps a drawn cam box and part of the video", lk["cam_src"] == {"x": 0.1, "y": 0.2, "w": 0.3, "h": 0.3} and lk["game_src"]["w"] == 0.5)
     check("no drawn boxes by default", templates.clean_look({})["cam_src"] is None and templates.clean_look({})["game_src"] is None)
     import subprocess
-    vid = os.path.join(os.environ["PEAKCUT_DATA"], "game.mp4")
+    vid = os.path.join(os.environ["VCLIP_DATA"], "game.mp4")
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1280x720:d=3:r=30", "-f", "lavfi", "-i", "sine=d=3",
                     "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", vid], check=True)
     render.install_fonts()
-    out = os.path.join(os.environ["PEAKCUT_DATA"], "out")
+    out = os.path.join(os.environ["VCLIP_DATA"], "out")
     from pathlib import Path as _P
     made = render.render_clip(_P(vid), _P(out), "g1", {"start": 0, "end": 2, "hook": "hi", "look": lk}, words, 1280, 720)
     check("a clip with a drawn cam and part of the video is made", (_P(out) / "g1.mp4").stat().st_size > 10000, str(made))

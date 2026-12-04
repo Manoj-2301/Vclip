@@ -1,7 +1,7 @@
 """The admin account list: every account can be found, however many there are, 50 to a page. Runs against the
 code directly, with its own empty data folder."""
 import os, sys, tempfile, time
-os.environ["PEAKCUT_DATA"] = tempfile.mkdtemp(prefix="pc-adm-"); os.environ["DATABASE_URL"] = ""
+os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-adm-"); os.environ["DATABASE_URL"] = ""
 sys.path.insert(0, ".")
 from studio import admin, db
 db.init()
@@ -34,5 +34,5 @@ check("sorted by AI use, an old account first", [(u["email"], u["tokens"]) for u
 check("a made-up sort falls back to newest", admin.user_list(sort="password_hash")["users"][0]["email"], "person2599@example.com")
 
 print("ALL PASSED" if not fails else f"{len(fails)} failed")
-import shutil; db.engine.dispose(); shutil.rmtree(os.environ["PEAKCUT_DATA"], ignore_errors=True)
+import shutil; db.engine.dispose(); shutil.rmtree(os.environ["VCLIP_DATA"], ignore_errors=True)
 sys.exit(1 if fails else 0)

@@ -5,8 +5,8 @@ recorded again into the same recording, and its clock, transcript and clips cont
 The "stream" is a tone rising 10 Hz every second; the stand-in speech model reports the second each piece of audio
 is from, as in test_recorder_local.py."""
 import copy, json, os, subprocess, sys, tempfile, threading, time
-os.environ["PEAKCUT_DATA"] = tempfile.mkdtemp(prefix="pc-resume-")
-os.environ.update(DATABASE_URL="", PEAKCUT_RECORDER="0", PEAKCUT_VERIFY_EMAIL="0")
+os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-resume-")
+os.environ.update(DATABASE_URL="", VCLIP_RECORDER="0", VCLIP_VERIFY_EMAIL="0")
 sys.path.insert(0, ".")
 import numpy as np   # noqa: E402
 from studio import alerts, auth, capture, config, creators, ctx, db, jobs, live, transcribe   # noqa: E402

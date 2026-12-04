@@ -2,7 +2,7 @@
 Google waits until it resets (midnight Pacific) and holds every YouTube post until then. A posted video that YouTube
 no longer has stops showing as posted. Uploads are not for kids and embeddable."""
 import os, sys, tempfile, time
-os.environ["PEAKCUT_DATA"] = tempfile.mkdtemp(prefix="pc-ytl-"); os.environ["DATABASE_URL"] = ""
+os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-ytl-"); os.environ["DATABASE_URL"] = ""
 sys.path.insert(0, ".")
 from studio import accounts, posting   # noqa: E402
 fails = []

@@ -2,8 +2,8 @@
 nobody pays for it: no proofreading, word timing or translation of captions that aren't drawn, and no heading
 written for a clip without one. Only that clip: a clip whose style shows them gets them as before."""
 import os, sys, tempfile
-os.environ["PEAKCUT_DATA"] = tempfile.mkdtemp(prefix="pc-parts-")
-os.environ.update(DATABASE_URL="", PEAKCUT_VERIFY_EMAIL="0")
+os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-parts-")
+os.environ.update(DATABASE_URL="", VCLIP_VERIFY_EMAIL="0")
 sys.path.insert(0, ".")
 from pathlib import Path   # noqa: E402
 import numpy as np   # noqa: E402

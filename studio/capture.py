@@ -3,7 +3,7 @@
 A live recording is one ffmpeg per stream, writing the video in pieces and the audio as a row of short raw files
 into the recording's buffer folder; the app reads those files (live.py). Where that ffmpeg runs:
 
-  - On a server with the recorder service (PEAKCUT_RECORDER=1, see studio/recorder.py and docker-compose.yml) it
+  - On a server with the recorder service (VCLIP_RECORDER=1, see studio/recorder.py and docker-compose.yml) it
     runs in that service. Updating the app (every push) restarts the app only: the recorder and its ffmpegs keep
     going, and the new app picks each recording up where it was (live.attach).
   - Anywhere else (your own computer, the tests) it runs inside the app, as before; a restart ends it.

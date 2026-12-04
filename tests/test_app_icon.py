@@ -2,8 +2,8 @@
 import os, sys, tempfile
 from pathlib import Path
 
-os.environ["PEAKCUT_DATA"] = tempfile.mkdtemp(prefix="pc-app-")
-os.environ.update(DATABASE_URL="", PEAKCUT_ACCOUNTS="0", PEAKCUT_PUBLIC_URL="http://127.0.0.1:8765", PEAKCUT_UPDATE_CHECK="0")
+os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-app-")
+os.environ.update(DATABASE_URL="", VCLIP_ACCOUNTS="0", VCLIP_PUBLIC_URL="http://127.0.0.1:8765", VCLIP_UPDATE_CHECK="0")
 sys.path.insert(0, ".")
 from fastapi.testclient import TestClient
 
@@ -21,14 +21,14 @@ def check(n, got, want=True):
 folder = tempfile.mkdtemp(prefix="pc app icon ")
 made = shortcut.create(8765, folder)
 check("an icon is made", (len(made), Path(made[0]).is_file()), (1, True))
-check("the icon opens the same data folder", ("--data" in shortcut._arguments(8765), str(Path(os.environ["PEAKCUT_DATA"]).resolve()) in shortcut._arguments(8765)), (True, True))
+check("the icon opens the same data folder", ("--data" in shortcut._arguments(8765), str(Path(os.environ["VCLIP_DATA"]).resolve()) in shortcut._arguments(8765)), (True, True))
 check("the icon picture is there", shortcut.ICON.is_file(), True)
 H = {"Origin": "http://127.0.0.1:8765"}
 away = TestClient(server.app, base_url="http://127.0.0.1:8765", client=("203.0.113.9", 5000))
-check("another computer can't make icons or close PeakCut",
+check("another computer can't make icons or close VClip",
       [away.post(p, headers=H).status_code in (403, 409) for p in ("/api/app/shortcut", "/api/app/quit")], [True, True])
 here = TestClient(server.app, base_url="http://127.0.0.1:8765", client=("127.0.0.1", 5000))
-check("a website can't close PeakCut", here.post("/api/app/quit", headers={"Origin": "https://evil.example"}).status_code, 403)
+check("a website can't close VClip", here.post("/api/app/quit", headers={"Origin": "https://evil.example"}).status_code, 403)
 
 updates.RUNNING = "a" * 40
 updates.note_version(used_before=False)

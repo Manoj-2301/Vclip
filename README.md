@@ -1,6 +1,6 @@
 # VClip
 
-Turn long videos and live streams into captioned 9:16 vertical clips, ready to post. Free and open source by **Manoj Thapa ([Manoj-2301](https://github.com/Manoj-2301/vclip))** — run it on your own computer or server with your own AI key.
+Turn long videos and live streams into captioned 9:16 vertical clips, ready to post. Free and open source by **Manoj Thapa ([Manoj-2301](https://github.com/Manoj-2301/Vclip))** — run it on your own computer or server with your own AI key.
 
 Paste a YouTube, Twitch or Kick link (or upload a file) and VClip finds the moments worth clipping, frames them in 9:16, adds word-by-word captions and a hook, and can schedule or post them straight to your connected accounts. It can also record a creator's live stream 24/7 and clip highlights while the stream is still running.
 
@@ -11,7 +11,7 @@ Paste a YouTube, Twitch or Kick link (or upload a file) and VClip finds the mome
 - **Workspaces per creator.** Channels, clip settings, posting rules, templates, and an activity log for each creator you clip.
 - **Posting & Scheduler.** Connect YouTube, Instagram, and TikTok via OAuth, then queue, schedule on the calendar, or auto-post finished clips with spacing and daily caps (see [DEPLOY.md](DEPLOY.md#connecting-youtube-instagram-and-tiktok)).
 - **Campaigns.** Discover Content Rewards clipping campaigns, attach brand logos/rules, and auto-apply required tags.
-- **Local-first or multi-user.** Opens straight into the Cinema Graphite workspace on your own machine; turn on `PEAKCUT_ACCOUNTS=1` (or `VCLIP_ACCOUNTS=1`) on a shared server for email/Google sign-in and `/admin`.
+- **Local-first or multi-user.** Opens straight into the Cinema Graphite workspace on your own machine; turn on `VCLIP_ACCOUNTS=1` on a shared server for email/Google sign-in and `/admin`.
 - **Your own AI.** Gemini, OpenAI, Grok, Groq, OpenRouter, Claude, DeepSeek, Mistral, Ollama, LM Studio, or any OpenAI-compatible endpoint.
 
 ## Quick start
@@ -19,8 +19,8 @@ Paste a YouTube, Twitch or Kick link (or upload a file) and VClip finds the mome
 You need Python 3.10+ and `ffmpeg`. On Windows: `winget install Gyan.FFmpeg`. On macOS: `brew install ffmpeg`. On Linux: `sudo apt install ffmpeg`.
 
 ```bash
-git clone https://github.com/Manoj-2301/vclip
-cd vclip
+git clone https://github.com/Manoj-2301/Vclip
+cd Vclip
 pip install -r requirements.txt
 python -m studio.server
 ```

@@ -10,8 +10,8 @@ the test see whether the transcript carries on across the restart with nothing l
 import json, os, subprocess, sys, tempfile, time
 APP = sys.argv[1:2] == ["app"]
 if not APP:
-    os.environ["PEAKCUT_DATA"] = tempfile.mkdtemp(prefix="pc-restart-")
-os.environ.update(DATABASE_URL="", PEAKCUT_RECORDER="1", PEAKCUT_VERIFY_EMAIL="0",
+    os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-restart-")
+os.environ.update(DATABASE_URL="", VCLIP_RECORDER="1", VCLIP_VERIFY_EMAIL="0",
                   PYTHONIOENCODING="utf-8")
 sys.path.insert(0, ".")
 from pathlib import Path   # noqa: E402

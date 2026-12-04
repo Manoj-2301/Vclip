@@ -272,7 +272,7 @@ def ask_ai(prompt, schema=None, purpose="AI call", timeout=None, audio=None, tem
 
     `audio` (bytes, type): a stretch of sound the model listens to. Only Gemini can, so with any other service this
     raises at once and the caller carries on with the local transcript. `images`: pictures, as (bytes, type) pairs.
-    `cheap`: a small job (proofreading), done on the models set for that (PEAKCUT_AI_FIX_MODELS) when there are."""
+    `cheap`: a small job (proofreading), done on the models set for that (VCLIP_AI_FIX_MODELS) when there are."""
     if not config.ai_ready():
         raise RuntimeError("The AI is not set up on this server.")
     if audio and not ai.can_hear():
@@ -906,7 +906,7 @@ _timing_off = [0.0]      # the word-timing model said its daily limit is used up
 
 def word_times(audio: tuple, lang: str = "") -> list:
     """Each word said in this sound with its exact start and end, in the language it is said in, from Gemini's
-    speech-to-text model (PEAKCUT_AI_TIMING_MODEL): the local model only knows English. Raises when there is no
+    speech-to-text model (VCLIP_AI_TIMING_MODEL): the local model only knows English. Raises when there is no
     such model (another AI service, or none set), and the local model's times are used instead."""
     if time.time() < _timing_off[0]:
         raise RuntimeError("The word-timing model's daily limit is used up.")

@@ -2,8 +2,8 @@
 (no internet needed) through the recorder; a fresh look from "another app process" finds it still running, its
 video pieces and audio file keep growing, and stopping it works."""
 import os, subprocess, sys, tempfile, time
-os.environ["PEAKCUT_DATA"] = tempfile.mkdtemp(prefix="pc-rec-")
-os.environ.update(DATABASE_URL="", PEAKCUT_RECORDER="1")
+os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-rec-")
+os.environ.update(DATABASE_URL="", VCLIP_RECORDER="1")
 sys.path.insert(0, ".")
 from pathlib import Path   # noqa: E402
 from studio import capture, config   # noqa: E402

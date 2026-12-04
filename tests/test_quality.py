@@ -1,8 +1,8 @@
 """Video quality follows the style: 1080p for a full frame, more where a style enlarges part of the picture (Fill the
-screen, the streamer's cam); with PEAKCUT_TIDY=1, clips' kept stretches above 1080p are made 1080p after a few days
+screen, the streamer's cam); with VCLIP_TIDY=1, clips' kept stretches above 1080p are made 1080p after a few days
 (never without it). Nothing is downloaded."""
 import os, subprocess, sys, tempfile, time
-os.environ["PEAKCUT_DATA"] = tempfile.mkdtemp(prefix="pc-q-"); os.environ["DATABASE_URL"] = ""
+os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-q-"); os.environ["DATABASE_URL"] = ""
 sys.path.insert(0, ".")
 from pathlib import Path   # noqa: E402
 from studio import auth, config, creators, ctx, db, jobs, media, render, templates   # noqa: E402
@@ -30,7 +30,7 @@ with ctx.as_user(u.id):
     check("a quality asked for is kept", j["options"]["quality"] == 720)
 
 # a 1440p stretch, as kept for a clip
-d = Path(os.environ["PEAKCUT_DATA"]) / "src"
+d = Path(os.environ["VCLIP_DATA"]) / "src"
 d.mkdir()
 f = d / "piece.mp4"
 subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=2560x1440:d=2:r=30", "-f", "lavfi", "-i", "sine=d=2",
@@ -42,7 +42,7 @@ subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(f), "-c", "copy", str(c
 job = {"id": "j1", "clips": [{"id": "clip01", "src": str(clip_src), "status": "done"}], "dir": str(d), "user": u.id}
 jobs.save = lambda j: None
 config.TIDY = False
-check("left alone unless tidying is switched on (PEAKCUT_TIDY=1)", jobs.shrink_stretches(job) == 0 and media.probe(clip_src)["height"] == 1440)
+check("left alone unless tidying is switched on (VCLIP_TIDY=1)", jobs.shrink_stretches(job) == 0 and media.probe(clip_src)["height"] == 1440)
 config.TIDY = True
 freed = jobs.shrink_stretches(job)
 meta = media.probe(clip_src)

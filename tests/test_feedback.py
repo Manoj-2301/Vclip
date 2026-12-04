@@ -1,8 +1,8 @@
 """The admin's Feedback page: newest first, a message stops being new
 once an admin has had it on screen, and messages nobody needs can be removed, one by one or the whole list."""
 import os, sys, tempfile, time
-os.environ["PEAKCUT_DATA"] = tempfile.mkdtemp(prefix="pc-fb-")
-os.environ.update(DATABASE_URL="", PEAKCUT_VERIFY_EMAIL="0")
+os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-fb-")
+os.environ.update(DATABASE_URL="", VCLIP_VERIFY_EMAIL="0")
 sys.path.insert(0, ".")
 from fastapi.testclient import TestClient   # noqa: E402
 import sqlalchemy as sa   # noqa: E402
@@ -36,7 +36,7 @@ def client(u):
 
 boss, free, payer, tester, refunded, gifted = (person("boss@example.com", True), person("free@example.com"), person("payer@example.com"),
                                                person("tester@example.com"), person("refunded@example.com"), person("gifted@example.com"))
-# (the names are only labels here: there is no money in PeakCut, so nobody is put first)
+# (the names are only labels here: there is no money in VClip, so nobody is put first)
 
 t0 = time.time() - 1000
 order = [(payer, "bug", "Paid: my oldest message"), (free, "idea", "Free: an idea"), (tester, "other", "Test money"),
@@ -90,5 +90,5 @@ check("someone who isn't an admin can't see, mark or remove feedback",
 check("...and the message is still there", len(adm.get("/api/admin/feedback").json()["items"]), 1)
 
 print("ALL PASSED" if not fails else f"{len(fails)} FAILED")
-import shutil; db.engine.dispose(); shutil.rmtree(os.environ["PEAKCUT_DATA"], ignore_errors=True)   # noqa: E702,E402
+import shutil; db.engine.dispose(); shutil.rmtree(os.environ["VCLIP_DATA"], ignore_errors=True)   # noqa: E702,E402
 sys.exit(1 if fails else 0)

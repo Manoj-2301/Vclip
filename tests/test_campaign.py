@@ -1,8 +1,8 @@
 """A campaign's logo, small text and hashtags go on the clips made for it, and big titles are short sentences
 with an emoji only when it adds something. Checked without the AI: the title cleaner, the layout, the logo upload, and one real render."""
 import io, re, os, subprocess, sys, tempfile
-os.environ["PEAKCUT_DATA"] = tempfile.mkdtemp(prefix="pc-campaign-")
-os.environ.update(DATABASE_URL="", PEAKCUT_VERIFY_EMAIL="0")
+os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-campaign-")
+os.environ.update(DATABASE_URL="", VCLIP_VERIFY_EMAIL="0")
 sys.path.insert(0, ".")
 from pathlib import Path   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
@@ -83,7 +83,7 @@ oc.cookies.set(auth.COOKIE, auth.start_session(other.id))
 check("someone else can't see or change it", (oc.get(CU + "/logo").status_code, oc.delete(CU + "/logo", headers=H).status_code), (404, 404))
 
 # ---- one real clip: title with emoji, logo, fixed line
-out = Path(os.environ["PEAKCUT_DATA"]) / "render"
+out = Path(os.environ["VCLIP_DATA"]) / "render"
 out.mkdir()
 src = out / "src.mp4"
 subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30", "-f", "lavfi", "-i", "sine=frequency=330:sample_rate=44100",

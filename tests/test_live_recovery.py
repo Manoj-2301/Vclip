@@ -1,8 +1,8 @@
 """A live recording keeps its video buffer when the stream's clock jumps (Twitch's opening ad), and never sits
 silently when its sound can't be read: the card says why, and after a while the recording ends with the reason."""
 import os, subprocess, sys, tempfile, time
-os.environ["PEAKCUT_DATA"] = tempfile.mkdtemp(prefix="pc-liverec-")
-os.environ.update(DATABASE_URL="", PEAKCUT_VERIFY_EMAIL="0")
+os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-liverec-")
+os.environ.update(DATABASE_URL="", VCLIP_VERIFY_EMAIL="0")
 sys.path.insert(0, ".")
 from pathlib import Path   # noqa: E402
 from studio import alerts, auth, creators, ctx, db, jobs, live, transcribe   # noqa: E402
@@ -15,7 +15,7 @@ def check(n, got, want=True):
     print(("PASS " if ok else "FAIL ") + n + ("" if ok else f"   got {got!r}")); ok or fails.append(n)
 
 
-d = Path(os.environ["PEAKCUT_DATA"]) / "rec"
+d = Path(os.environ["VCLIP_DATA"]) / "rec"
 (d / "buffer").mkdir(parents=True)
 subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=30", "-t", "2", "-c:v", "libx264", "-preset", "ultrafast",
                 "-pix_fmt", "yuv420p", "-f", "mpegts", str(d / "buffer" / "jump.ts")], check=True)

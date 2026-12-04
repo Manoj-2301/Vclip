@@ -44,3 +44,5 @@ services:
     image: brainicism/bgutil-ytdlp-pot-provider:latest
     restart: unless-stopped
     init: true
+    ports:  # [po-token] Allow yt-dlp plugin in .venv to reach local PO token provider
+      - "127.0.0.1:4416:4416"

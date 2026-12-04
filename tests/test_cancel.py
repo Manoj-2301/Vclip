@@ -1,8 +1,8 @@
 """Cancelling a video while it is being made: it stops at its next step, finished clips stay, live recordings are
 not cancelled this way (they have Stop)."""
 import os, sys, tempfile
-os.environ["PEAKCUT_DATA"] = tempfile.mkdtemp(prefix="pc-cancel-")
-os.environ.update(DATABASE_URL="", PEAKCUT_VERIFY_EMAIL="0")
+os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-cancel-")
+os.environ.update(DATABASE_URL="", VCLIP_VERIFY_EMAIL="0")
 sys.path.insert(0, ".")
 from studio import auth, ctx, db, jobs   # noqa: E402
 db.init()

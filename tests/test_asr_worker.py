@@ -1,7 +1,7 @@
 """The speech machine starts fresh when the card's memory fills: right away when a request fails for lack of card
 memory, and when idle once the memory is nearly full. It holds no data, so a restart loses nothing."""
 import os, sys
-os.environ["PEAKCUT_ASR_TOKEN"] = "t"
+os.environ["VCLIP_ASR_TOKEN"] = "t"
 sys.path.insert(0, ".")
 import numpy as np                                   # noqa: E402
 from fastapi.testclient import TestClient           # noqa: E402

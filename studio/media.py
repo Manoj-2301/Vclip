@@ -16,7 +16,7 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 # YouTube sometimes refuses a server's downloads altogether ("sign in to confirm you're not a bot"). It is a
 # refusal of one way of asking from one address, not of the video. So YouTube is asked in several ways, in order:
 # straight from this machine; from this machine as another YouTube app (YouTube often still answers those); then
-# through each address in PEAKCUT_YT_PROXIES, if you set any (optional: proxies of your own, comma-separated). A way
+# through each address in VCLIP_YT_PROXIES, if you set any (optional: proxies of your own, comma-separated). A way
 # that was refused is skipped for a few minutes. Only when every way is refused is the link turned away, with a
 # clear message.
 YT_PAUSE = 600

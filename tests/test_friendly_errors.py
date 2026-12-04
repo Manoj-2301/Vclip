@@ -1,7 +1,7 @@
 """yt-dlp's raw developer wording ("No video formats found!; please report this issue on github...") never reaches
 users: video and live recording errors are turned into plain sentences. Nothing leaves this machine."""
 import os, sys, tempfile
-os.environ["PEAKCUT_DATA"] = tempfile.mkdtemp(prefix="pc-errors-"); os.environ["DATABASE_URL"] = ""
+os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-errors-"); os.environ["DATABASE_URL"] = ""
 sys.path.insert(0, ".")
 import yt_dlp
 from studio import live, media, safe

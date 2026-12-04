@@ -45,7 +45,7 @@ def _arguments(port: int) -> list:
         written = (config.ROOT / ".env").read_text(encoding="utf-8")
     except OSError:
         written = ""
-    for name, flag in (("PEAKCUT_DATA", "--data"), ("PEAKCUT_MODELS", "--models")):
+    for name, flag in (("VCLIP_DATA", "--data"), ("VCLIP_MODELS", "--models")):
         value = os.environ.get(name, "")
         if value and name not in written:
             args += [flag, str(Path(value).resolve())]

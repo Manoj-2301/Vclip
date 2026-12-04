@@ -1,8 +1,8 @@
 """A campaign's own result rules: clip length, how many, lowest score, captions, layout and what to look for. They
 start from the creator's settings, are kept tidy, and every video and recording made for the campaign follows them."""
 import os, sys, tempfile
-os.environ["PEAKCUT_DATA"] = tempfile.mkdtemp(prefix="pc-rules-")
-os.environ.update(DATABASE_URL="", PEAKCUT_VERIFY_EMAIL="0")
+os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-rules-")
+os.environ.update(DATABASE_URL="", VCLIP_VERIFY_EMAIL="0")
 sys.path.insert(0, ".")
 from fastapi.testclient import TestClient   # noqa: E402
 from studio import auth, brain, creators, ctx, db, jobs, live, server   # noqa: E402
@@ -96,5 +96,5 @@ check("...it can't fill in the prompt's own blanks or close its tags", ("{min_le
 check("nothing is added when there is nothing to look for", brain._focus("  "), "")
 
 print("ALL PASSED" if not fails else f"{len(fails)} FAILED")
-import shutil; db.engine.dispose(); shutil.rmtree(os.environ["PEAKCUT_DATA"], ignore_errors=True)   # noqa: E702,E402
+import shutil; db.engine.dispose(); shutil.rmtree(os.environ["VCLIP_DATA"], ignore_errors=True)   # noqa: E702,E402
 sys.exit(1 if fails else 0)

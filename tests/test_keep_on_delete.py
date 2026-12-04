@@ -2,7 +2,7 @@
 videos move to All videos, and stopping a recording can skip the rest of that stream instead of starting it again.
 Runs against the code directly, with its own empty data folder."""
 import os, sys, tempfile
-os.environ["PEAKCUT_DATA"] = tempfile.mkdtemp(prefix="pc-keep-"); os.environ["DATABASE_URL"] = ""
+os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-keep-"); os.environ["DATABASE_URL"] = ""
 sys.path.insert(0, ".")
 from pathlib import Path   # noqa: E402
 from studio import account, auth, config, creators, ctx, db, jobs, live, profiles   # noqa: E402

@@ -87,7 +87,7 @@ def emoji_font():
 
 
 def _emoji_file(ch: str):
-    """This emoji's own picture from the emoji folder (PEAKCUT_EMOJI_DIR), named by its code points, like 1f62d.png."""
+    """This emoji's own picture from the emoji folder (VCLIP_EMOJI_DIR), named by its code points, like 1f62d.png."""
     if not config.EMOJI_DIR:
         return None
     f = Path(config.EMOJI_DIR) / ("-".join(f"{ord(c):x}" for c in ch if c not in "\ufe0f\u200d") + ".png")

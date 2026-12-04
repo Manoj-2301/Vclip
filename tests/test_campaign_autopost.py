@@ -2,7 +2,7 @@
 the first as soon as it's made and the rest spaced by its gap, at most so many a day. It works for a plain upload
 with no streamer and for a streamer's video alike, and nothing is posted (the queue is only filled)."""
 import os, sys, tempfile, time
-os.environ["PEAKCUT_DATA"] = tempfile.mkdtemp(prefix="pc-ap-"); os.environ["DATABASE_URL"] = ""
+os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-ap-"); os.environ["DATABASE_URL"] = ""
 sys.path.insert(0, ".")
 from pathlib import Path   # noqa: E402
 from studio import accounts, auth, creators, ctx, db, jobs, posting   # noqa: E402

@@ -2,7 +2,7 @@
 than the 20-minute buffer, the buffer trimmed their footage, and they failed with "That part of the stream is no
 longer in the buffer". Footage a waiting clip needs is now kept until the clip has its own copy."""
 import os, sys, tempfile, threading
-os.environ["PEAKCUT_DATA"] = tempfile.mkdtemp(prefix="pc-livebuf-")
+os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-livebuf-")
 os.environ["DATABASE_URL"] = ""
 sys.path.insert(0, ".")
 from pathlib import Path   # noqa: E402

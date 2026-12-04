@@ -1,6 +1,6 @@
-"""Updating from an older PeakCut: everything someone had must still be there and still work.
+"""Updating from an older VClip: everything someone had must still be there and still work.
 
-A data folder is written the way the first open-source PeakCut wrote it (before campaigns, templates and the rest
+A data folder is written the way the first open-source VClip wrote it (before campaigns, templates and the rest
 came in): a creator with the old settings (Hype style, Gameplay layout, a game, captions off, their own big text),
 a finished video with its clips, the AI settings and key in ai.json, storage.json, a connected YouTube account, a
 post waiting to go out, and the database with the old tables only. Then the new code is started on it, with no
@@ -10,7 +10,7 @@ import json, os, sqlite3, subprocess, sys, tempfile, time, urllib.error, urllib.
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PORT = int(os.environ.get("PEAKCUT_UPGRADE_PORT", "8788"))
+PORT = int(os.environ.get("VCLIP_UPGRADE_PORT", "8788"))
 BASE = f"http://127.0.0.1:{PORT}"
 fails = []
 
@@ -21,7 +21,7 @@ def check(n, got, want=True):
 
 
 top = Path(tempfile.mkdtemp(prefix="pc-upgrade-"))
-data = top / "PeakCut data"                      # a folder chosen in Settings, Storage (with a space, as people pick)
+data = top / "VClip data"                      # a folder chosen in Settings, Storage (with a space, as people pick)
 U = "u_local"                                    # the owner when sign-in is off
 now = time.time()
 
@@ -56,7 +56,7 @@ CREATE TABLE notices (id INTEGER NOT NULL, user_id VARCHAR(40) NOT NULL, t FLOAT
 CREATE INDEX notices_user_t ON notices (user_id, t);
 """
 data.mkdir(parents=True)
-con = sqlite3.connect(str(data / "peakcut.db"))
+con = sqlite3.connect(str(data / "vclip.db"))
 con.executescript(OLD_TABLES)
 con.execute("INSERT INTO users (id, email, name, is_admin, disabled, created_at) VALUES (?, 'you@localhost', 'You', 1, 0, ?)", (U, now - 86400 * 30))
 con.execute("INSERT INTO email_ok VALUES (?, ?)", (U, now - 86400 * 30))
@@ -72,7 +72,7 @@ con.close()
 # ---------------------------------------------------------------- settings files
 (data / "ai.json").write_text(json.dumps({"provider": "openai", "models": ["gpt-old-model"], "base_url": "", "key": "sk-old-test-key-1234567890"}),
                               encoding="utf-8")
-(top / "storage.json").write_text(json.dumps({"path": str(data)}, indent=1), encoding="utf-8")   # kept in PeakCut's own folder
+(top / "storage.json").write_text(json.dumps({"path": str(data)}, indent=1), encoding="utf-8")   # kept in VClip's own folder
 
 udir = data / "users" / U
 creator = {"name": "Streamer", "channel": "https://www.twitch.tv/somebody", "style": "hype", "layout": "gameplay", "captions": False,
@@ -139,16 +139,16 @@ post = {"id": "0123456789abcdef", "user": U, "job": JID, "clip": "clip01", "crea
 before = {str(p.relative_to(data)): p.stat().st_size for p in data.rglob("*") if p.is_file()}
 
 # ---------------------------------------------------------------- the new code finds the folder from storage.json
-env = {k: v for k, v in os.environ.items() if not k.startswith("PEAKCUT_") and k not in ("DATABASE_URL",)}
-env.update(PEAKCUT_STORAGE_FILE=str(top / "storage.json"), PEAKCUT_MODELS=os.environ.get("PEAKCUT_MODELS", ""), PYTHONIOENCODING="utf-8")
+env = {k: v for k, v in os.environ.items() if not k.startswith("VCLIP_") and k not in ("DATABASE_URL",)}
+env.update(VCLIP_STORAGE_FILE=str(top / "storage.json"), VCLIP_MODELS=os.environ.get("VCLIP_MODELS", ""), PYTHONIOENCODING="utf-8")
 r = subprocess.run([sys.executable, "-c", "from studio import config; print(config.DATA_DIR); print(config.ACCOUNTS)"], cwd=ROOT, env=env,
                    capture_output=True, text=True, encoding="utf-8")
 check("the folder chosen in Settings, Storage is found again (storage.json)", (r.stdout.splitlines() or [""])[0], str(data))
 check("sign-in stays off by default", (r.stdout.splitlines() or ["", ""])[-1], "False")
 
 # ---------------------------------------------------------------- start it, as after git pull
-env.update(PEAKCUT_DATA=str(data), PEAKCUT_PORT=str(PORT), PEAKCUT_HOST="127.0.0.1", PEAKCUT_AUTO_RELOAD="0", PEAKCUT_FETCH_MODEL="0",
-           PEAKCUT_UPDATE_CHECK="0", PYTHONUNBUFFERED="1", GOOGLE_CLIENT_ID="", GOOGLE_CLIENT_SECRET="", GOOGLE_CLIENT_FILE="")
+env.update(VCLIP_DATA=str(data), VCLIP_PORT=str(PORT), VCLIP_HOST="127.0.0.1", VCLIP_AUTO_RELOAD="0", VCLIP_FETCH_MODEL="0",
+           VCLIP_UPDATE_CHECK="0", PYTHONUNBUFFERED="1", GOOGLE_CLIENT_ID="", GOOGLE_CLIENT_SECRET="", GOOGLE_CLIENT_FILE="")
 log = top / "server.log"
 out = log.open("w", encoding="utf-8")
 server = subprocess.Popen([sys.executable, "-m", "studio.server"], cwd=ROOT, env=env, stdout=out, stderr=subprocess.STDOUT)
@@ -259,7 +259,7 @@ finally:
 after = {str(p.relative_to(data)) for p in data.rglob("*") if p.is_file()}
 gone = sorted(set(before) - after)
 check("no file of theirs was deleted (the whole video, clips, settings, accounts, posts, logs)", gone, [])
-con = sqlite3.connect(str(data / "peakcut.db"))
+con = sqlite3.connect(str(data / "vclip.db"))
 counts = {t: con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("users", "email_ok", "usage", "notices", "feedback")}
 tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
 con.close()

@@ -2,7 +2,7 @@
 
     python tests/run.py
 
-Starts PeakCut on a spare port with an empty, temporary data folder, runs the tests against it, then stops it and
+Starts VClip on a spare port with an empty, temporary data folder, runs the tests against it, then stops it and
 deletes the folder. Your real data and your running server are never touched. No AI key is needed: the tests cover accounts, permissions, limits and the queue, not clip quality."""
 import os
 import shutil
@@ -14,25 +14,25 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PORT = int(os.environ.get("PEAKCUT_TEST_PORT", "8799"))
+PORT = int(os.environ.get("VCLIP_TEST_PORT", "8799"))
 BASE = f"http://127.0.0.1:{PORT}"
 
 
 def main() -> int:
-    data = Path(tempfile.mkdtemp(prefix="peakcut-test-"))
-    env = {**os.environ, "PEAKCUT_DATA": str(data), "PEAKCUT_PORT": str(PORT), "PEAKCUT_PUBLIC_URL": BASE,
-           "PEAKCUT_HOST": "127.0.0.1", "PEAKCUT_AUTO_RELOAD": "0", "DATABASE_URL": "",
-           "PEAKCUT_ACCOUNTS": "1", "PEAKCUT_FETCH_MODEL": "0", "PEAKCUT_UPDATE_CHECK": "0",                   # these tests are about people signing in; tests/test_local.py covers the default
+    data = Path(tempfile.mkdtemp(prefix="vclip-test-"))
+    env = {**os.environ, "VCLIP_DATA": str(data), "VCLIP_PORT": str(PORT), "VCLIP_PUBLIC_URL": BASE,
+           "VCLIP_HOST": "127.0.0.1", "VCLIP_AUTO_RELOAD": "0", "DATABASE_URL": "",
+           "VCLIP_ACCOUNTS": "1", "VCLIP_FETCH_MODEL": "0", "VCLIP_UPDATE_CHECK": "0",                   # these tests are about people signing in; tests/test_local.py covers the default
            # nothing outside this machine is contacted: no AI, no email, no Google sign-in
-           "PEAKCUT_SMTP_HOST": "", "PEAKCUT_VERIFY_EMAIL": "1",   # the tests cover the confirm-your-email rule
+           "VCLIP_SMTP_HOST": "", "VCLIP_VERIFY_EMAIL": "1",   # the tests cover the confirm-your-email rule
            "GOOGLE_CLIENT_ID": "", "GOOGLE_CLIENT_SECRET": "", "GOOGLE_CLIENT_FILE": "", "PYTHONUNBUFFERED": "1",
-           "PEAKCUT_AI_KEY": "", "PEAKCUT_AI_KEY_FILE": "", "PEAKCUT_AI_MODELS": "",
-           "PEAKCUT_UPLOAD_PART_MB": "5", "PEAKCUT_MAX_UPLOAD_MB": "64"}
+           "VCLIP_AI_KEY": "", "VCLIP_AI_KEY_FILE": "", "VCLIP_AI_MODELS": "",
+           "VCLIP_UPLOAD_PART_MB": "5", "VCLIP_MAX_UPLOAD_MB": "64"}
     log = data / "server.log"
     failed = []
     with log.open("w", encoding="utf-8") as out:
         # a stand-in AI: videos are only accepted with one set up, and nothing listens at this address
-        stand_in = {"PEAKCUT_AI_PROVIDER": "ollama", "PEAKCUT_AI_MODELS": "test-model", "PEAKCUT_AI_BASE_URL": "http://127.0.0.1:9/v1"}
+        stand_in = {"VCLIP_AI_PROVIDER": "ollama", "VCLIP_AI_MODELS": "test-model", "VCLIP_AI_BASE_URL": "http://127.0.0.1:9/v1"}
         server = subprocess.Popen([sys.executable, "-m", "studio.server"], cwd=ROOT, env={**env, **stand_in}, stdout=out, stderr=subprocess.STDOUT)
     try:
         for _ in range(90):
@@ -109,7 +109,7 @@ def main() -> int:
                 ("the speech machine starts fresh when its memory fills", ["tests/test_asr_worker.py"]),
                 ("the AI hears each decided clip (Gemini only); chat speed on Kick too", ["tests/test_listen.py"]),
                 ("live recording gets past the opening ad, and says when it is stuck", ["tests/test_live_recovery.py"]),
-                ("updating from an older PeakCut: everything is still there", ["tests/test_upgrade.py"]),
+                ("updating from an older VClip: everything is still there", ["tests/test_upgrade.py"]),
                 ("the app icon and the updated message", ["tests/test_app_icon.py"]),
                 ("no working AI key, no clipping", ["tests/test_need_key.py"])]
         for name, args in runs:

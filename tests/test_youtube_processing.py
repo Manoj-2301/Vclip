@@ -2,7 +2,7 @@
 YouTube works on it, becomes "posted" when it's ready, "failed" with YouTube's reason if it's turned down, and a
 restart in between doesn't mark it failed. Nothing is uploaded (YouTube is stood in for)."""
 import os, sys, tempfile, time
-os.environ["PEAKCUT_DATA"] = tempfile.mkdtemp(prefix="pc-ytp-"); os.environ["DATABASE_URL"] = ""
+os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-ytp-"); os.environ["DATABASE_URL"] = ""
 sys.path.insert(0, ".")
 from studio import accounts, auth, ctx, db, posting   # noqa: E402
 db.init()

@@ -12,7 +12,7 @@ from pathlib import Path
 import httpx
 
 # the folders the icon was made with must be set before the settings are read
-for _flag, _name in (("--data", "PEAKCUT_DATA"), ("--models", "PEAKCUT_MODELS")):
+for _flag, _name in (("--data", "VCLIP_DATA"), ("--models", "VCLIP_MODELS")):
     if __name__ == "__main__" and _flag in sys.argv[1:-1]:
         os.environ[_name] = sys.argv[sys.argv.index(_flag) + 1]
 
@@ -38,7 +38,7 @@ def _python() -> str:
 
 
 def _start(port: int):
-    env = {**os.environ, "PEAKCUT_PORT": str(port), "PYTHONIOENCODING": "utf-8"}
+    env = {**os.environ, "VCLIP_PORT": str(port), "PYTHONIOENCODING": "utf-8"}
     log = open(config.DATA_DIR / "vclip.log", "ab")  # noqa: SIM115 - handed to the server, which keeps it open
     how = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {"start_new_session": True}
     subprocess.Popen([_python(), "-m", "studio.server"], cwd=config.ROOT, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log, **how)

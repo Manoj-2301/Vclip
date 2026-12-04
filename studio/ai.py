@@ -1,10 +1,10 @@
 """Talking to the AI service. You bring your own key, and choose the service and model in the dashboard
 (the AI page) or in .env. What is saved from the dashboard is kept in ai.json in the data folder and wins.
 
-    PEAKCUT_AI_PROVIDER   gemini | openai | xai | groq | openrouter | anthropic | ollama | custom
-    PEAKCUT_AI_MODELS     one or more model ids, comma separated, tried in this order
-    PEAKCUT_AI_KEY        your key (or PEAKCUT_AI_KEY_FILE, a file holding it)
-    PEAKCUT_AI_BASE_URL   only for "custom" (any service that speaks the OpenAI chat format), or to override
+    VCLIP_AI_PROVIDER   gemini | openai | xai | groq | openrouter | anthropic | ollama | custom
+    VCLIP_AI_MODELS     one or more model ids, comma separated, tried in this order
+    VCLIP_AI_KEY        your key (or VCLIP_AI_KEY_FILE, a file holding it)
+    VCLIP_AI_BASE_URL   only for "custom" (any service that speaks the OpenAI chat format), or to override
 
 Every service is asked for the same thing: JSON that follows a small schema. Gemini takes the schema directly.
 The others are told the schema in the prompt and asked for a JSON object, which works with any chat model.
@@ -15,10 +15,10 @@ cannot look at pictures answers with something else, and that is simply taken as
 Gemini can also listen to sound (`hear`, `word_times`): a decided clip then gets its exact cut and its captions from
 the audio itself. Every other service returns None there, and the local speech-to-text result is used as it is.
 These optional .env settings only apply while the service is the one .env names:
-    PEAKCUT_AI_AUDIO_MODELS   models that listen (default: the usual models)
-    PEAKCUT_AI_FIX_MODELS     cheaper models for proofreading captions (default: the usual models)
-    PEAKCUT_AI_FIX_THINKING   Gemini thinking budget (a number) or level (a word) for those
-    PEAKCUT_AI_TIMING_MODEL   Gemini speech-to-text model that times every word in any language (off when empty)"""
+    VCLIP_AI_AUDIO_MODELS   models that listen (default: the usual models)
+    VCLIP_AI_FIX_MODELS     cheaper models for proofreading captions (default: the usual models)
+    VCLIP_AI_FIX_THINKING   Gemini thinking budget (a number) or level (a word) for those
+    VCLIP_AI_TIMING_MODEL   Gemini speech-to-text model that times every word in any language (off when empty)"""
 import base64
 import hashlib
 import json
@@ -91,8 +91,8 @@ def current() -> dict:
     k = config.ai_key()
     ms = list(config.AI_MODELS)
     base = config.AI_BASE_URL.rstrip("/")
-    # Fallback to existing .env keys when PEAKCUT_AI_* is not explicitly configured
-    if "PEAKCUT_AI_PROVIDER" not in os.environ and "PEAKCUT_AI_KEY" not in os.environ and not k:
+    # Fallback to existing .env keys when VCLIP_AI_* is not explicitly configured
+    if "VCLIP_AI_PROVIDER" not in os.environ and "VCLIP_AI_KEY" not in os.environ and not k:
         if os.environ.get("OPENROUTER_API_KEY", "").strip():
             p = "openrouter"
             k = os.environ["OPENROUTER_API_KEY"].strip()
@@ -509,25 +509,25 @@ def can_hear() -> bool:
 
 
 def audio_models() -> list:
-    """The models that listen (PEAKCUT_AI_AUDIO_MODELS), else the usual ones. Empty when the service can't hear."""
+    """The models that listen (VCLIP_AI_AUDIO_MODELS), else the usual ones. Empty when the service can't hear."""
     if not can_hear():
         return []
-    return (_env_list("PEAKCUT_AI_AUDIO_MODELS") if _env_is_current() else []) or models()
+    return (_env_list("VCLIP_AI_AUDIO_MODELS") if _env_is_current() else []) or models()
 
 
 def fix_models() -> list:
-    """The models for small, simple jobs like proofreading captions (PEAKCUT_AI_FIX_MODELS), else the usual ones."""
-    return (_env_list("PEAKCUT_AI_FIX_MODELS") if _env_is_current() else []) or models()
+    """The models for small, simple jobs like proofreading captions (VCLIP_AI_FIX_MODELS), else the usual ones."""
+    return (_env_list("VCLIP_AI_FIX_MODELS") if _env_is_current() else []) or models()
 
 
 def fix_thinking() -> str:
-    """How much a Gemini model thinks on those small jobs (PEAKCUT_AI_FIX_THINKING); nothing for other services."""
-    return os.environ.get("PEAKCUT_AI_FIX_THINKING", "").strip() if provider() == "gemini" and _env_is_current() else ""
+    """How much a Gemini model thinks on those small jobs (VCLIP_AI_FIX_THINKING); nothing for other services."""
+    return os.environ.get("VCLIP_AI_FIX_THINKING", "").strip() if provider() == "gemini" and _env_is_current() else ""
 
 
 def timing_model() -> str:
-    """Gemini's speech-to-text model that times each word in any language (PEAKCUT_AI_TIMING_MODEL), or ""."""
-    return os.environ.get("PEAKCUT_AI_TIMING_MODEL", "").strip() if can_hear() and _env_is_current() else ""
+    """Gemini's speech-to-text model that times each word in any language (VCLIP_AI_TIMING_MODEL), or ""."""
+    return os.environ.get("VCLIP_AI_TIMING_MODEL", "").strip() if can_hear() and _env_is_current() else ""
 
 
 def hear(model: str, prompt: str, audio: tuple, schema: dict, timeout: float | None = None, temperature: float = 0.4):
@@ -549,7 +549,7 @@ def word_times(audio: tuple, lang: str = "", timeout: float = 180):
         tc["language_codes"] = [lang]
     body = {"model": "models/" + _gem(model), "generation_config": {"transcription_config": tc},
             "input": [{"type": "audio", "data": base64.b64encode(audio[0]).decode(), "mime_type": audio[1]}]}
-    url = os.environ.get("PEAKCUT_AI_INTERACTIONS", "").strip() or base_url().rsplit("/models", 1)[0] + "/interactions"
+    url = os.environ.get("VCLIP_AI_INTERACTIONS", "").strip() or base_url().rsplit("/models", 1)[0] + "/interactions"
     r = httpx.post(url, json=body, headers={"x-goog-api-key": key()}, timeout=timeout)
     if r.status_code != 200:
         _fail(r, model)

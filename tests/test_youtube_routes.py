@@ -1,7 +1,7 @@
 """When YouTube refuses this server, links keep working: YouTube is asked as another app, then through our other
 addresses. Only when every way is refused is a link turned away, and then only for a few minutes."""
 import os, sys, tempfile
-os.environ["PEAKCUT_DATA"] = tempfile.mkdtemp(prefix="pc-ytroutes-")
+os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-ytroutes-")
 os.environ.update(DATABASE_URL="")
 sys.path.insert(0, ".")
 from studio import config, media   # noqa: E402

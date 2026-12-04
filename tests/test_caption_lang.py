@@ -3,7 +3,7 @@ spoken). The translation is by meaning, line by line: each translated line is sh
 said (never early, never late), its words spread over that time; the heading is translated too; a reply that doesn't
 match the lines changes nothing. No AI is called (it is stood in for)."""
 import os, sys, tempfile
-os.environ["PEAKCUT_DATA"] = tempfile.mkdtemp(prefix="pc-lang-"); os.environ["DATABASE_URL"] = ""
+os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-lang-"); os.environ["DATABASE_URL"] = ""
 sys.path.insert(0, ".")
 from studio import auth, brain, creators, ctx, db, jobs   # noqa: E402
 db.init()

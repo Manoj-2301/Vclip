@@ -21,4 +21,4 @@ This applies to the name "VClip", the V-cut cinema blade mark, and the logo file
 - Suggest that your project or account is official, or is run or endorsed by VClip or Manoj Thapa.
 
 To ask for permission, contact **Manoj Thapa** (`manojthapa.uiux@gmail.com`) or open an issue at
-https://github.com/Manoj-2301/vclip.
+https://github.com/Manoj-2301/Vclip.

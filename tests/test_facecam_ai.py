@@ -3,7 +3,7 @@ cam's place; an answer of "no cam" is taken; a box with no face in it (when ther
 cam is not, and our own finder decides; with no AI at all (or one that can't read pictures), our own finder is used.
 Any AI service that reads pictures will do (studio/ai.py). The AI is stood in for."""
 import os, subprocess, sys, tempfile
-os.environ["PEAKCUT_DATA"] = tempfile.mkdtemp(prefix="pc-fc-"); os.environ["DATABASE_URL"] = ""
+os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-fc-"); os.environ["DATABASE_URL"] = ""
 sys.path.insert(0, ".")
 from pathlib import Path   # noqa: E402
 import json   # noqa: E402
@@ -15,7 +15,7 @@ def check(n, ok, x=""):
     print(("PASS " if ok else "FAIL ") + n + (f"  {x}" if x and not ok else "")); ok or fails.append(n)
 
 
-vid = Path(os.environ["PEAKCUT_DATA"]) / "v.mp4"
+vid = Path(os.environ["VCLIP_DATA"]) / "v.mp4"
 subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1280x720:d=3:r=30", "-c:v", "libx264",
                 "-preset", "ultrafast", str(vid)], check=True)
 reply, asked = {}, []

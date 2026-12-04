@@ -17,7 +17,7 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-PORT = int(os.environ.get("PEAKCUT_ADSKIP_PORT") or 8791)
+PORT = int(os.environ.get("VCLIP_ADSKIP_PORT") or 8791)
 HOSTS = (".ttvnw.net", ".live-video.net", ".twitch.tv")
 KEEP = 24                     # pieces kept per stream (Twitch lists about 6 at a time)
 WAIT_FIRST = 150              # seconds a first request waits for the stream after an opening ad (most are 30-90 s)
@@ -148,7 +148,7 @@ class _Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
         if self.path.startswith("/ping"):
-            return self._send(200, "peakcut-adskip")
+            return self._send(200, "vclip-adskip")
         up = (q.get("u") or [""])[0]
         if not self.path.startswith("/hls.m3u8") or not is_twitch(up):
             return self._send(404, "")
@@ -196,7 +196,7 @@ def ensure() -> bool:
         except OSError:              # the port is taken: fine if it's another copy of this relay
             try:
                 import httpx
-                return httpx.get(f"http://127.0.0.1:{PORT}/ping", timeout=3).text == "peakcut-adskip"
+                return httpx.get(f"http://127.0.0.1:{PORT}/ping", timeout=3).text == "vclip-adskip"
             except Exception:  # noqa: BLE001
                 return False
         srv.daemon_threads = True

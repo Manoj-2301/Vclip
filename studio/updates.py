@@ -6,9 +6,9 @@ request to the same address `git` itself uses, which has no hourly allowance to 
 changes does it ask GitHub's API what was added, to show the list. Nothing about this computer or its users is
 sent. The owner sees a notice in the dashboard within a minute or two, with no restart.
 
-    PEAKCUT_UPDATE_REPO     where to look (default: the project's own repository; a fork points at itself)
-    PEAKCUT_UPDATE_BRANCH   which branch (default: main)
-    PEAKCUT_UPDATE_CHECK=0  never look
+    VCLIP_UPDATE_REPO     where to look (default: the project's own repository; a fork points at itself)
+    VCLIP_UPDATE_BRANCH   which branch (default: main)
+    VCLIP_UPDATE_CHECK=0  never look
 
 The owner can also update from the dashboard (**Update now**), or switch on **Update automatically** (off by default).
 Updating is `git pull`, then the requirements if they changed, then VClip starts itself again. It only happens while
@@ -28,9 +28,9 @@ import httpx
 
 from . import config
 
-REPO = (config.env("VCLIP_UPDATE_REPO") or config.env("PEAKCUT_UPDATE_REPO") or "Manoj-2301/vclip").strip().strip("/")
-BRANCH = (config.env("VCLIP_UPDATE_BRANCH") or config.env("PEAKCUT_UPDATE_BRANCH") or "main").strip()
-ON = config.env("PEAKCUT_UPDATE_CHECK", "1") != "0" and bool(re.fullmatch(r"[\w.\-]+/[\w.\-]+", REPO))
+REPO = (config.env("VCLIP_UPDATE_REPO") or "Manoj-2301/Vclip").strip().strip("/")
+BRANCH = (config.env("VCLIP_UPDATE_BRANCH") or "main").strip()
+ON = config.env("VCLIP_UPDATE_CHECK", "1") != "0" and bool(re.fullmatch(r"[\w.\-]+/[\w.\-]+", REPO))
 EVERY = 60
 UA = {"User-Agent": "VClip-update-check"}
 _state = {"checked": 0.0, "result": None, "seen": "", "notes": None}
@@ -234,7 +234,7 @@ def _starts_ok():
     """Does the new code at least load? Tried in a separate process with an empty, throwaway data folder."""
     with tempfile.TemporaryDirectory(prefix="pc-update-", ignore_cleanup_errors=True) as d:
         r = subprocess.run([sys.executable, "-c", "import studio.server"], cwd=config.ROOT, capture_output=True, text=True,
-                           timeout=180, env={**os.environ, "PEAKCUT_DATA": d, "PEAKCUT_UPDATE_CHECK": "0", "DATABASE_URL": ""})
+                           timeout=180, env={**os.environ, "VCLIP_DATA": d, "VCLIP_UPDATE_CHECK": "0", "DATABASE_URL": ""})
     if r.returncode != 0:
         raise RuntimeError("The new version did not start, so the one you had was kept.")
 
@@ -264,10 +264,10 @@ def _download():
 
 def _restart():
     """Start VClip again, with the same Python, and end this one."""
-    if config.env("PEAKCUT_AUTO_RELOAD") == "1":
+    if config.env("VCLIP_AUTO_RELOAD") == "1":
         return                                      # it restarts itself when the files change
     args = [sys.executable, "-m", "studio.server"]
-    env = {**os.environ, "PEAKCUT_RESTARTING": "1"}
+    env = {**os.environ, "VCLIP_RESTARTING": "1"}
     if os.name != "nt":
         os.chdir(config.ROOT)
         os.execve(sys.executable, args, env)

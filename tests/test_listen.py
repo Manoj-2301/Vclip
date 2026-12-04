@@ -3,11 +3,11 @@ mid-word) and writes the captions from the sound. Only Gemini can hear sound: wi
 sent and the local transcript is used. Chat speed counts on Kick too, and a jump is measured against the creator's
 own setting. Checked without the AI (its answers are stand-ins)."""
 import json, os, subprocess, sys, tempfile, time
-os.environ["PEAKCUT_DATA"] = tempfile.mkdtemp(prefix="pc-listen-")
-os.environ.update(DATABASE_URL="", PEAKCUT_VERIFY_EMAIL="0", PEAKCUT_AI_PROVIDER="gemini", PEAKCUT_AI_BASE_URL="",
-                  PEAKCUT_AI_MODELS="text-model", PEAKCUT_AI_AUDIO_MODELS="ear-model", PEAKCUT_AI_KEY="k" * 40, PEAKCUT_AI_KEY_FILE="",
-                  PEAKCUT_AI_FIX_MODELS="cheap-model", PEAKCUT_AI_FIX_THINKING="minimal",
-                  PEAKCUT_AI_TIMING_MODEL="timing-model", PEAKCUT_AI_INTERACTIONS="https://ai.example.com/interactions")
+os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-listen-")
+os.environ.update(DATABASE_URL="", VCLIP_VERIFY_EMAIL="0", VCLIP_AI_PROVIDER="gemini", VCLIP_AI_BASE_URL="",
+                  VCLIP_AI_MODELS="text-model", VCLIP_AI_AUDIO_MODELS="ear-model", VCLIP_AI_KEY="k" * 40, VCLIP_AI_KEY_FILE="",
+                  VCLIP_AI_FIX_MODELS="cheap-model", VCLIP_AI_FIX_THINKING="minimal",
+                  VCLIP_AI_TIMING_MODEL="timing-model", VCLIP_AI_INTERACTIONS="https://ai.example.com/interactions")
 sys.path.insert(0, ".")
 from pathlib import Path   # noqa: E402
 import numpy as np   # noqa: E402
@@ -162,7 +162,7 @@ check("a hiccup noting the use never makes the AI be asked again", len(calls), 1
 usage.record = lambda i, o, purpose: noted.append((i, o, purpose))
 
 # ---- a real file: the decided clip's sound is cut out and heard; the clip gets the new cut and the AI's words
-d = Path(os.environ["PEAKCUT_DATA"]) / "j"
+d = Path(os.environ["VCLIP_DATA"]) / "j"
 d.mkdir()
 src = d / "src.mp4"
 subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=300:duration=60", "-f", "lavfi", "-i", "color=c=black:s=320x180:d=60",
@@ -386,5 +386,5 @@ check("with another AI service there is no word-timing model: nothing is sent", 
 ai.provider = real_provider
 
 print("ALL PASSED" if not fails else f"{len(fails)} FAILED")
-import shutil; shutil.rmtree(os.environ["PEAKCUT_DATA"], ignore_errors=True)   # noqa: E702,E402
+import shutil; shutil.rmtree(os.environ["VCLIP_DATA"], ignore_errors=True)   # noqa: E702,E402
 sys.exit(1 if fails else 0)

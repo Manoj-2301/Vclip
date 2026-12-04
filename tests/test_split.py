@@ -1,7 +1,7 @@
 """Podcast split screen: camera cuts, who is on screen in each shot, the part of the frame shown for each person,
 captions that move with the layout, and the ffmpeg graph (run for real, keeping every frame so sound stays in step)."""
 import os, subprocess, sys, tempfile
-os.environ["PEAKCUT_DATA"] = tempfile.mkdtemp(prefix="pc-split-"); os.environ["DATABASE_URL"] = ""
+os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-split-"); os.environ["DATABASE_URL"] = ""
 sys.path.insert(0, ".")
 from studio import render, split, templates   # noqa: E402
 fails = []

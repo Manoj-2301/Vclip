@@ -5,8 +5,8 @@ are deleted as they are transcribed, and when the stream ends the recording wrap
 The "stream" is a tone rising 10 Hz every second, in two files (before and after the drop); the stand-in speech
 model reports the second each piece of audio is from, as in test_recorder_restart.py."""
 import os, subprocess, sys, tempfile, threading, time
-os.environ["PEAKCUT_DATA"] = tempfile.mkdtemp(prefix="pc-reclocal-")
-os.environ.update(DATABASE_URL="", PEAKCUT_RECORDER="0", PEAKCUT_VERIFY_EMAIL="0")
+os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-reclocal-")
+os.environ.update(DATABASE_URL="", VCLIP_RECORDER="0", VCLIP_VERIFY_EMAIL="0")
 sys.path.insert(0, ".")
 import numpy as np   # noqa: E402
 from studio import alerts, auth, brain, capture, config, creators, ctx, db, jobs, live, transcribe   # noqa: E402

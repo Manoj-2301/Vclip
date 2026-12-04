@@ -1,7 +1,7 @@
 """The content schedule: posts listed by day, moved to a new time, posted now, queued at a chosen time, and only
 ever by their owner. Runs against the code directly, with its own empty data folder: nothing is posted."""
 import os, sys, tempfile, time
-os.environ["PEAKCUT_DATA"] = tempfile.mkdtemp(prefix="pc-sched-"); os.environ["DATABASE_URL"] = ""
+os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-sched-"); os.environ["DATABASE_URL"] = ""
 sys.path.insert(0, ".")
 from pathlib import Path
 from studio import accounts, auth, creators, ctx, db, jobs, posting
