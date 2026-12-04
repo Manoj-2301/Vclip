@@ -1,0 +1,46 @@
+# [cobalt-exp] Optional self-hosted Cobalt media API + YouTube poToken provider
+# Start with: docker compose -f deploy/cobalt/docker-compose.yml up -d --remove-orphans
+# Then set VCLIP_COBALT_URL=http://127.0.0.1:9000 in .env
+
+services:
+  cobalt-api:
+    image: ghcr.io/imputnet/cobalt:latest
+    restart: unless-stopped
+    init: true
+    ports:
+      - "127.0.0.1:9000:9000"
+    environment:
+      API_URL: http://127.0.0.1:9000/
+      YOUTUBE_SESSION_SERVER: http://pot-shim:4417
+    depends_on:
+      - pot-shim
+
+  pot-shim:
+    image: brainicism/bgutil-ytdlp-pot-provider:latest
+    restart: unless-stopped
+    init: true
+    depends_on:
+      - bgutil-provider
+    entrypoint:
+      - node
+      - -e
+      - >-
+        require('http').createServer(async (req, res) => {
+          try {
+            const r = await fetch('http://bgutil-provider:4416/get_pot', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: '{}'
+            });
+            res.writeHead(r.status, { 'content-type': 'application/json' });
+            res.end(await r.text());
+          } catch (e) {
+            res.writeHead(502);
+            res.end(String(e));
+          }
+        }).listen(4417, '0.0.0.0');
+
+  bgutil-provider:
+    image: brainicism/bgutil-ytdlp-pot-provider:latest
+    restart: unless-stopped
+    init: true

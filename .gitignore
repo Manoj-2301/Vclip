@@ -1,10 +1,33 @@
-.venv/
-__pycache__/
-*.pyc
+# ---- never publish: settings, keys and anything users made
 .env
-*.pt
-data/.ultralytics/
-uploads/*
-!uploads/.gitkeep
-renders/*
-!renders/.gitkeep
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+*service-account*.json
+*client_secret*.json
+data/
+uploads/
+storage.json
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+*.log
+
+# ---- this computer only
+.claude/
+CLAUDE.local.md
+.vscode/
+.idea/
+*.bat
+Thumbs.db
+.DS_Store
+
+# ---- Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/

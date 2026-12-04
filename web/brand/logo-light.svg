@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 44" fill="none">
+  <defs>
+    <linearGradient id="vcll" x1="4" y1="4" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EF4444"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="4" width="36" height="36" rx="10" fill="#181B24" stroke="#2B3140" stroke-width="1.5"/>
+  <path d="M10.5 13L19 32L22.6 24.2L17.3 13H10.5Z" fill="url(#vcll)"/>
+  <path d="M23 13L20.3 19.2L23.6 26.2L29.5 13H23Z" fill="#F4F5F7"/>
+  <circle cx="29.5" cy="30.5" r="2.6" fill="#EF4444"/>
+  <text x="48" y="29.5" fill="#F4F5F7" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="23" font-weight="800" letter-spacing="-0.8">VClip</text>
+  <rect x="112" y="13" width="44" height="18" rx="5" fill="#1F2430" stroke="#303748" stroke-width="1"/>
+  <text x="134" y="25.5" text-anchor="middle" fill="#F59E0B" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.5" font-weight="700" letter-spacing="0.8">STUDIO</text>
+</svg>
