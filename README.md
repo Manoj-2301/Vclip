@@ -35,10 +35,14 @@ docker compose -f deploy/cobalt/docker-compose.yml up -d --remove-orphans
 ```
 
 ### Restart:
-```bash docker compose -f deploy/cobalt/docker-compose.yml restart ```
+```bash
+docker compose -f deploy/cobalt/docker-compose.yml restart
+ ```
 
 ### STOP:
-```bashdocker compose -f deploy/cobalt/docker-compose.yml down ```
+```bash
+docker compose -f deploy/cobalt/docker-compose.yml down
+ ```
 
 ### Check status / logs:
 ```bash
