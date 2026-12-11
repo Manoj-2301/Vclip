@@ -1,11 +1,11 @@
 """Video quality follows the style: 1080p for a full frame, more where a style enlarges part of the picture (Fill the
 screen, the streamer's cam); with VCLIP_TIDY=1, clips' kept stretches above 1080p are made 1080p after a few days
 (never without it). Nothing is downloaded."""
-import os, subprocess, sys, tempfile, time
+import os, subprocess, sys, tempfile
 os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-q-"); os.environ["DATABASE_URL"] = ""
 sys.path.insert(0, ".")
 from pathlib import Path   # noqa: E402
-from studio import auth, config, creators, ctx, db, jobs, media, render, templates   # noqa: E402
+from studio import auth, config, ctx, db, jobs, media, render, templates   # noqa: E402
 db.init()
 fails = []
 

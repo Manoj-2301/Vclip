@@ -5,7 +5,6 @@ import os, subprocess, sys, tempfile, time
 os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-rec-")
 os.environ.update(DATABASE_URL="", VCLIP_RECORDER="1")
 sys.path.insert(0, ".")
-from pathlib import Path   # noqa: E402
 from studio import capture, config   # noqa: E402
 fails = []
 

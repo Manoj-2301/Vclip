@@ -7,8 +7,6 @@ os.environ.update(DATABASE_URL="", VCLIP_ACCOUNTS="1", VCLIP_PUBLIC_URL="https:/
                   GOOGLE_CLIENT_ID="", GOOGLE_CLIENT_SECRET="", GOOGLE_CLIENT_FILE="", VCLIP_IG_APP_ID="", VCLIP_IG_APP_SECRET="",
                   VCLIP_TIKTOK_CLIENT_KEY="", VCLIP_TIKTOK_CLIENT_SECRET="")
 sys.path.insert(0, ".")
-from pathlib import Path
-import sqlalchemy as sa
 from fastapi.testclient import TestClient
 from studio import accounts, auth, config, ctx, db, server
 db.init()

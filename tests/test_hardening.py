@@ -5,7 +5,6 @@ os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-hard-"); os.environ["DATA
 os.environ["VCLIP_TRUST_PROXY"] = "1"; os.environ["VCLIP_CLIENT_IP_HEADER"] = "CF-Connecting-IP"
 os.environ["GOOGLE_CLIENT_ID"] = "id"; os.environ["GOOGLE_CLIENT_SECRET"] = "secret"
 sys.path.insert(0, ".")
-import sqlalchemy as sa
 from studio import auth, brain, db, mailer, server
 db.init()
 fails = []

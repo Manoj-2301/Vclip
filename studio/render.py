@@ -541,10 +541,6 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     return head + "\n".join(ev) + "\n"
 
 
-PIP_W = 380            # how wide the facecam is in the 1080-wide frame
-PIP_MARGIN = 26
-
-
 PIP_W = 380            # how wide the facecam is in the 1080-wide frame (the gameplay layout)
 PIP_MARGIN = 26
 

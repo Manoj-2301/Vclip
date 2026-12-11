@@ -7,7 +7,7 @@ sys.path.insert(0, ".")
 from pathlib import Path   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 from PIL import Image   # noqa: E402
-from studio import auth, brain, config, creators, ctx, db, render, server   # noqa: E402
+from studio import auth, brain, creators, ctx, db, render, server   # noqa: E402
 db.init()
 render.install_fonts()
 fails = []

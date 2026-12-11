@@ -1,6 +1,6 @@
 """The "new version" notice: the version here is read from .git, GitHub is asked what is newer (a stand-in here,
 so nothing leaves this machine), and only the owner is told."""
-import json, os, sys, tempfile
+import os, sys, tempfile
 from pathlib import Path
 os.environ["VCLIP_DATA"] = tempfile.mkdtemp(prefix="pc-upd-")
 os.environ.update(VCLIP_UPDATE_CHECK="1", DATABASE_URL="", VCLIP_ACCOUNTS="0", VCLIP_PUBLIC_URL="http://127.0.0.1:8765", VCLIP_AI_KEY="", VCLIP_AI_MODELS="")
