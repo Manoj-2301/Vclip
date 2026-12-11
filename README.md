@@ -25,6 +25,24 @@ pip install -r requirements.txt
 python -m studio.server
 ```
 
+```bash
+Docker cobalt for fast render and clipping
+docker app download
+
+Start (or recreate after edits) :
+docker compose -f deploy/cobalt/docker-compose.yml up -d --remove-orphans
+
+Restart:
+docker compose -f deploy/cobalt/docker-compose.yml restart
+
+STOP:
+docker compose -f deploy/cobalt/docker-compose.yml down
+
+Check status / logs:
+docker compose -f deploy/cobalt/docker-compose.yml ps
+docker compose -f deploy/cobalt/docker-compose.yml logs -f
+```
+
 Or on Windows, double-click `run_windows.bat`. Open `http://127.0.0.1:8765` (or your configured `PORT`).
 
 ## Tests
