@@ -25,20 +25,23 @@ pip install -r requirements.txt
 python -m studio.server
 ```
 
-```bash
+
 Docker cobalt for fast render and clipping
-docker app download
+docker app download to run the docker and cobalt in it.
 
-Start (or recreate after edits) :
+### Start (or recreate after edits) :
+```bash
 docker compose -f deploy/cobalt/docker-compose.yml up -d --remove-orphans
+```
 
-Restart:
-docker compose -f deploy/cobalt/docker-compose.yml restart
+### Restart:
+```bash docker compose -f deploy/cobalt/docker-compose.yml restart ```
 
-STOP:
-docker compose -f deploy/cobalt/docker-compose.yml down
+### STOP:
+```bashdocker compose -f deploy/cobalt/docker-compose.yml down ```
 
-Check status / logs:
+### Check status / logs:
+```bash
 docker compose -f deploy/cobalt/docker-compose.yml ps
 docker compose -f deploy/cobalt/docker-compose.yml logs -f
 ```
