@@ -136,6 +136,49 @@ got = media.info(YT)
 media._ydl = real
 check("a link's details come through another way when the plain one is refused", (got["title"], got["duration"], len(calls)), ("T", 61.0, 2))
 
+# JS runtimes and cookies options
+orig_which = media.shutil.which
+media.shutil.which = lambda exe: "/usr/bin/node" if exe == "node" else None
+check("available JS runtimes include node when installed", media._js_runtimes(), {"node": {}})
+media.shutil.which = lambda exe: None
+check("JS runtimes fall back to deno when none detected", media._js_runtimes(), {"deno": {}})
+media.shutil.which = orig_which
+
+from pathlib import Path
+ck = Path(os.environ["VCLIP_DATA"]) / "cookies.txt"
+ck.write_text("# Netscape HTTP Cookie File\n", encoding="utf-8")
+config.YT_COOKIES, config.YT_COOKIES_BROWSER = str(ck), ""
+check("cookie file is passed to yt-dlp when configured", media._cookie_opts(), {"cookiefile": str(ck)})
+config.YT_COOKIES, config.YT_COOKIES_BROWSER = "", "firefox"
+check("browser cookies are passed to yt-dlp when configured", media._cookie_opts(), {"cookiesfrombrowser": ("firefox",)})
+config.YT_COOKIES, config.YT_COOKIES_BROWSER = "", ""
+
+# aria2c failure falls back to native yt-dlp without poisoning the route
+reset()
+dl_calls = []
+
+
+class FakeDL:
+    def __init__(self, opts): self.opts = opts
+    def __enter__(self): return self
+    def __exit__(self, *a): return False
+
+    def download(self, urls):
+        dl_calls.append(bool(self.opts.get("external_downloader")))
+        if self.opts.get("external_downloader"):
+            raise RuntimeError("ERROR: aria2c exited with code 1")
+
+
+job_d = Path(os.environ["VCLIP_DATA"]) / "job1"
+job_d.mkdir(parents=True, exist_ok=True)
+(job_d / "source.mp4.aria2").write_text("x", encoding="utf-8")
+orig_aria, orig_ydl = media._aria2c_opts, media._ydl
+media._aria2c_opts = lambda: {"external_downloader": "aria2c", "external_downloader_args": {"default": []}}
+media._ydl = lambda opts: FakeDL(opts)
+media._download_with_fallback(YT, job_d, "source", {"outtmpl": str(job_d / "source.%(ext)s")})
+media._aria2c_opts, media._ydl = orig_aria, orig_ydl
+check("aria2c failure falls back to native yt-dlp and cleans temp files", (dl_calls, not (job_d / "source.mp4.aria2").exists()), ([True, False], True))
+
 print()
 print("ALL PASSED" if not fails else f"{len(fails)} FAILED: {fails}")
 sys.exit(1 if fails else 0)

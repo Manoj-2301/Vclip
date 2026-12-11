@@ -33,8 +33,10 @@ SCHEMA = {
 
 HEAD = """You are a clip scout for short-form gaming and streaming videos (YouTube Shorts, Reels, TikTok).
 Below is a timestamped transcript of part of a video. Each line starts with [seconds]. Lines marked (LOUD)
-are where the audio got much louder than usual: shouting, laughing, sudden action. Lines marked (CHAT)
-are where the live chat suddenly got much busier, which usually means viewers reacted to something.
+are where the audio got much louder than usual: shouting, laughing, sudden action. Lines marked (ACTION)
+had sudden sound spikes or 2-4 kHz bursts (screams, gunfire, explosions, impacts). Lines marked (REPLAY)
+sit on YouTube's Most Replayed viewer peaks. Lines marked (CHAT) are where the live chat suddenly got much
+busier, which usually means viewers reacted to something.
 
 Video title: {title}
 Channel: {uploader}
@@ -176,8 +178,18 @@ def _num(v, default=0.0):
 
 
 def _fmt(lines):
-    return "\n".join(f"[{l['s']:.1f}] {'(LOUD) ' if l['loud'] else ''}{'(CHAT) ' if l.get('chat') else ''}{_safe(l['text'], 2000)}"
-                     for l in lines)
+    def tags(l):
+        t = []
+        if l.get("loud"):
+            t.append("(LOUD)")
+        if l.get("action"):
+            t.append("(ACTION)")
+        if l.get("replay"):
+            t.append("(REPLAY)")
+        if l.get("chat"):
+            t.append("(CHAT)")
+        return (" ".join(t) + " ") if t else ""
+    return "\n".join(f"[{l['s']:.1f}] {tags(l)}{_safe(l['text'], 2000)}" for l in lines)
 
 
 def _tidy(c, s, e, game=None):
@@ -212,9 +224,10 @@ def _overlaps(s, e, others):
     return any(min(e, k["end"]) - max(s, k["start"]) > 0.3 * (e - s) for k in others)
 
 
-def make_lines(words, loud=None, chat=None):
-    """Group words into caption-ish lines: [{'s','e','text','loud'}]."""
+def make_lines(words, loud=None, chat=None, action=None, replay=None):
+    """Group words into caption-ish lines: [{'s','e','text','loud','action','replay'}]."""
     lines, cur = [], []
+    peaks = replay or []
 
     def flush():
         if cur:
@@ -223,8 +236,13 @@ def make_lines(words, loud=None, chat=None):
             if loud is not None and len(loud):
                 seg = loud[int(s): int(e) + 1]
                 is_loud = bool(len(seg) and seg.max() > 1.5)
+            is_act = False
+            if action is not None and len(action):
+                aseg = action[int(s): int(e) + 1]
+                is_act = bool(len(aseg) and aseg.any())
+            is_rep = any(p["s"] <= e and p["e"] >= s for p in peaks)
             lines.append({"s": s, "e": e, "text": " ".join(w["w"] for w in cur), "loud": is_loud,
-                          "chat": bool(chat and chat(s, e))})
+                          "action": is_act, "replay": is_rep, "chat": bool(chat and chat(s, e))})
             cur.clear()
 
     for w in words:
@@ -409,12 +427,12 @@ even if they are only mildly good. Still start on a full sentence and end after 
 
 
 def find_clips(words, db, duration, title="", uploader="", max_clips=6, min_len=15, max_len=60, log=print, game=None,
-               force=False, focus=""):
+               force=False, focus="", action=None, replay=None):
     """The best moments of a video, picked by the AI. With force, it is asked to return its best moments instead of
     none. Raises NoAI when it could not be reached at all. `focus`: what the person clipping wants (a campaign's
     "what to look for"); `game`: the game being played, for its own rules and tags."""
     z = loud_zscore(db)
-    lines = make_lines(words, z)
+    lines = make_lines(words, z, action=action, replay=replay)
     if not lines:
         return [], {"model": None, "note": "No speech found."}
     found, used_model, tokens = [], None, 0

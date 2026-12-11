@@ -20,18 +20,23 @@ FONTS = {"Poppins ExtraBold": "Poppins-ExtraBold.ttf", "Poppins Black": "Poppins
          "Permanent Marker": "PermanentMarker-Regular.ttf", "Righteous": "Righteous-Regular.ttf"}
 # how the word being said stands out: grows in its colour, sits in a box of that colour, the said words fill with it, or nothing
 ANIMS = {"pop": "Pop", "box": "Box", "fill": "Fill", "none": "Plain"}
-LAYOUTS = ("blur", "zoom", "crop", "left", "right", "fit", "split", "gameplay", "podcast")
+LAYOUTS = ("blur", "zoom", "crop", "left", "right", "fit", "split", "gameplay", "podcast",
+           "pip_tl", "pip_tr", "pip_bl", "pip_br", "circle", "side")
+ASPECTS = {"9:16": (1080, 1920), "1:1": (1080, 1080), "4:5": (1080, 1350), "16:9": (1920, 1080)}
+ASPECT_NAMES = {"9:16": "Vertical (9:16)", "1:1": "Square (1:1)", "4:5": "Portrait (4:5)", "16:9": "Landscape (16:9)"}
 MAX_OWN = 30
 
 _CAP = {"show": True, "anim": "pop", "font": "Poppins ExtraBold", "color": "FFFFFF", "hi": "FFF000", "key": "FFFFFF", "outline": 7,
         "shadow": False, "size": 132, "per": 3, "upper": True, "pop": 112, "y": None, "bg": False, "bgc": "000000"}
 # the heading: its font, text colour, and the rounded box behind it (on or off, and its colour)
 _HOOK = {"show": True, "y": None, "font": "Poppins ExtraBold", "color": "0E1014", "bg": True, "bgc": "FFFFFF"}
+_POLISH = {"progress": False, "progress_color": "FF2E63", "outro_text": "", "outro_sec": 3,
+           "credit": "", "bleep": False, "music": False, "music_vol": 18, "music_riser": True}
 
 
-def _look(cap=None, layout="blur", hook=None, cam=None):
+def _look(cap=None, layout="blur", hook=None, cam=None, aspect="9:16", polish=None):
     return {"cap": {**_CAP, **(cap or {})}, "hook": {**_HOOK, **(hook or {})}, "layout": layout, "cam": cam,
-            "cam_src": None, "game_src": None}
+            "cam_src": None, "game_src": None, "aspect": aspect, "polish": {**_POLISH, **(polish or {})}}
 
 
 # the three caption styles from before templates, exactly as they were drawn (render.STYLES had them)
@@ -41,7 +46,9 @@ LEGACY = {"bounce": {},
 LEGACY_NAMES = {"bounce": "Bounce", "hype": "Hype", "clean": "Clean"}
 LAYOUT_NAMES = {"blur": "Full + blur", "zoom": "Zoomed in", "crop": "Fill the screen", "left": "Fill, keep the left side",
                 "right": "Fill, keep the right side", "fit": "Full frame on black", "split": "Split screen (two people)",
-                "gameplay": "Gameplay + facecam in the corner", "podcast": "Podcast split (follows the camera)"}
+                "gameplay": "Gameplay + facecam in the corner", "podcast": "Podcast split (follows the camera)",
+                "pip_tl": "Facecam top-left", "pip_tr": "Facecam top-right", "pip_bl": "Facecam bottom-left",
+                "pip_br": "Facecam bottom-right", "circle": "Circle facecam", "side": "Side by side"}
 
 BUILTIN = [
     {"id": "b-bounce", "name": "Bounce", "look": _look(LEGACY["bounce"])},
@@ -87,6 +94,10 @@ def _pct(v):
         return None
 
 
+def _short(v, limit):
+    return re.sub(r"\s+", " ", re.sub(r"[\x00-\x1f{}\\\\]+", " ", str(v or ""))).strip()[:limit]
+
+
 def clean_look(raw) -> dict:
     """A look, tidied: every value known and in range. Anything missing or broken takes the Bounce value."""
     raw = raw if isinstance(raw, dict) else {}
@@ -114,10 +125,23 @@ def clean_look(raw) -> dict:
     # the cam's look: rounded corners (radius as % of the box's shorter side: 50 is fully round), and a border
     cam_style = {"r": _num(cs.get("r"), 0, 50, 0), "bw": _num(cs.get("bw"), 0, 24, 0), "bc": _hex(cs.get("bc"), "FFFFFF")}
     layout = raw.get("layout") if raw.get("layout") in LAYOUTS else "blur"
+    aspect = raw.get("aspect") if raw.get("aspect") in ASPECTS else "9:16"
     cam = None if layout == "podcast" else _cam(raw.get("cam"))     # the podcast split places the people itself
+    p = raw.get("polish") if isinstance(raw.get("polish"), dict) else {}
+    polish = {
+        "progress": bool(p.get("progress")),
+        "progress_color": _hex(p.get("progress_color"), _POLISH["progress_color"]),
+        "outro_text": _short(p.get("outro_text"), 60),
+        "outro_sec": _num(p.get("outro_sec"), 2, 10, _POLISH["outro_sec"]),
+        "credit": _short(p.get("credit"), 50),
+        "bleep": bool(p.get("bleep")),
+        "music": bool(p.get("music")),
+        "music_vol": _num(p.get("music_vol"), 5, 60, _POLISH["music_vol"]),
+        "music_riser": bool(p.get("music_riser", True)),
+    }
     return {"cap": cap, "hook": hook, "cam": cam, "cam_style": cam_style, "cam_src": facecam.clean(raw.get("cam_src")),
             "game_src": facecam.clean(raw.get("game_src")),
-            "layout": layout}
+            "layout": layout, "aspect": aspect, "polish": polish}
 
 
 def _cam(v):
@@ -180,6 +204,7 @@ def all_templates() -> dict:
     hq = lambda t: dict(t, hq=render.needed_height(t["look"]) > 1080)                         # noqa: E731
     return {"builtin": [hq(dict(t, builtin=True)) for t in copy.deepcopy(BUILTIN)], "own": [hq(t) for t in d["list"]],
             "default": default_id(d), "fonts": dict(FONTS), "anims": ANIMS, "layouts": LAYOUT_NAMES,
+            "aspects": ASPECT_NAMES, "has_music": bool(music_path()),
             # how big each font's letters are for its caption size, so the browser preview matches the clip
             "em": {n: round(render._Font.get(n).em(1), 4) for n in FONTS},
             "hk": {n: round(render.hook_scale(n), 4) for n in FONTS},
@@ -435,6 +460,18 @@ def sample_cam():
         cam = None
     f.write_text(json.dumps({"cam": cam}), encoding="utf-8")
     return cam
+
+
+def music_path():
+    """The account's uploaded background music file, or None."""
+    if ctx.uid_or_none() is None:
+        return None
+    d = config.user_dir(ctx.uid())
+    for ext in (".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac"):
+        f = d / f"music{ext}"
+        if f.is_file():
+            return f
+    return None
 
 
 def label(tid) -> str:

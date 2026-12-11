@@ -13,24 +13,35 @@ services:
       API_URL: http://127.0.0.1:9000/
       YOUTUBE_SESSION_SERVER: http://pot-shim:4417
     depends_on:
-      - pot-shim
+      pot-shim:
+        condition: service_healthy
 
   pot-shim:
     image: brainicism/bgutil-ytdlp-pot-provider:latest
     restart: unless-stopped
     init: true
     depends_on:
-      - bgutil-provider
+      bgutil-provider:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4417/ping').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
     entrypoint:
       - node
       - -e
       - >-
         require('http').createServer(async (req, res) => {
+          if (req.url === '/ping') { res.writeHead(200); return res.end('ok'); }
           try {
+            const chunks = [];
+            for await (const c of req) chunks.push(c);
+            const body = Buffer.concat(chunks).toString() || '{}';
             const r = await fetch('http://bgutil-provider:4416/get_pot', {
               method: 'POST',
               headers: { 'content-type': 'application/json' },
-              body: '{}'
+              body
             });
             res.writeHead(r.status, { 'content-type': 'application/json' });
             res.end(await r.text());
@@ -44,5 +55,10 @@ services:
     image: brainicism/bgutil-ytdlp-pot-provider:latest
     restart: unless-stopped
     init: true
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4416/ping').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
     ports:  # [po-token] Allow yt-dlp plugin in .venv to reach local PO token provider
       - "127.0.0.1:4416:4416"

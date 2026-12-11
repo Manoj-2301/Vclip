@@ -135,6 +135,8 @@ class Gate:
             piece = method == "PUT" and path.startswith("/api/upload/")
             cap = ((min(config.MAX_UPLOAD_MB, config.UPLOAD_PART_MB) if piece else config.MAX_UPLOAD_MB) + 8) * 1024 * 1024 \
                 if path == "/api/upload" or piece else 256 * 1024
+            if method == "POST" and path == "/api/templates/music":
+                cap = 26 * 1024 * 1024
             if method == "POST" and path.endswith("/logo") and path.startswith(("/api/my-campaigns/", "/api/creators/")):
                 cap = 26 * 1024 * 1024          # a campaign's logo: a picture, a GIF or a short video (MAX_LOGO_MB)
             try:
@@ -506,11 +508,19 @@ def legal_page(request: Request):
 _LEGAL_HTML = ""
 
 
+_APP_CACHE: dict = {}
+
+
 @app.get("/app")
 @app.get("/app/{rest:path}")
 def app_page(rest: str = ""):
     """Every app address (/app/videos, /app/creators/<id>/setup ...) is the same page; it shows the right view."""
-    return _page("index.html")
+    from . import ui_patch
+    f = WEB / "index.html"
+    m = f.stat().st_mtime_ns
+    if _APP_CACHE.get("m") != m:
+        _APP_CACHE.update(m=m, html=ui_patch.apply(f.read_text(encoding="utf-8")))
+    return HTMLResponse(_APP_CACHE["html"], headers={"Cache-Control": "private, no-cache"})
 
 
 @app.get("/admin")
@@ -1291,6 +1301,16 @@ def clip_text(jid: str, cid: str, body: dict = Body(...)):
     return jobs.public(job)
 
 
+@app.post("/api/jobs/{jid}/clips/{cid}/approve")
+def clip_approve(jid: str, cid: str):
+    """Mark a flagged clip as reviewed and safe to post."""
+    job, clip = _clip_or_404(jid, cid)
+    clip["review_cleared"] = True
+    clip.pop("needs_review", None)
+    jobs.save(job)
+    return jobs.public(job)
+
+
 @app.post("/api/jobs/{jid}/clips/{cid}/write")
 def clip_write(jid: str, cid: str):
     """Ask the AI for a new title, description and hashtags for one clip. Returned to the page, not saved."""
@@ -1789,6 +1809,41 @@ def style_video_pick(jid: str):
     except Exception:  # noqa: BLE001
         raise HTTPException(400, "Couldn't read that video. Try another one.")
     return {**templates.all_templates()}
+
+
+@app.post("/api/templates/music")
+async def style_music_upload(file: UploadFile = File(...)):
+    """Upload a background music bed (MP3/WAV/M4A/AAC/OGG/FLAC) for templates with Music enabled."""
+    _throttle("tplmusic:" + ctx.uid(), 20, 600)
+    ext = Path(file.filename or "").suffix.lower()
+    if ext not in (".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac"):
+        raise HTTPException(400, "Upload an MP3, WAV, M4A, AAC, OGG or FLAC audio file.")
+    d = config.user_dir(ctx.uid())
+    d.mkdir(parents=True, exist_ok=True)
+    tmp = d / f"music.part{ext}"
+    size = 0
+    try:
+        with tmp.open("wb") as f:
+            while chunk := await file.read(1 << 20):
+                size += len(chunk)
+                if size > 25 * 1024 * 1024:
+                    raise HTTPException(413, "That audio file is too big. The limit is 25 MB.")
+                f.write(chunk)
+        for old in d.glob("music.*"):
+            if old != tmp:
+                old.unlink(missing_ok=True)
+        tmp.replace(d / f"music{ext}")
+    finally:
+        tmp.unlink(missing_ok=True)
+    return templates.all_templates()
+
+
+@app.delete("/api/templates/music")
+def style_music_remove():
+    d = config.user_dir(ctx.uid())
+    for old in d.glob("music.*"):
+        old.unlink(missing_ok=True)
+    return templates.all_templates()
 
 
 def _creator_or_404(cid):

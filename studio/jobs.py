@@ -158,7 +158,7 @@ def job_dir(jid) -> Path:
     return Path(_jobs[jid]["dir"])
 
 
-HIDDEN = ("dir", "user", "source_path", "recover", "live_state")
+HIDDEN = ("dir", "user", "source_path", "recover", "live_state", "heatmap")
 
 
 def public(job) -> dict:
@@ -467,6 +467,8 @@ def update_text(jid, cid, changes: dict):
             clip["draft"] = keep
         else:
             clip.pop("draft", None)
+    from . import posting
+    posting.check_clip_safety(job, clip)
     save(job)
     f = Path(job["dir"]) / "clips" / f"{cid}.json"
     if f.parent.is_dir():
@@ -589,6 +591,8 @@ def save_post_text(job, clip, changes: dict):
         text["description"] = ((desc + "\n\n" + line).strip() if desc else line)[:2000]
     with _lock:
         clip.update(text)
+    from . import posting
+    posting.check_clip_safety(job, clip)
     save(job)
     side = Path(job["dir"]) / "clips" / f"{clip['id']}.json"   # the copy that sits next to the video file
     try:
@@ -833,15 +837,37 @@ def render_one(job, clip, words):
         who = creators.get(job["creator"]) if job.get("creator") else None
         if who or job.get("campaign"):   # its campaign's hashtags first, the campaign's logo and small text on the video
             clip["hashtags"] = creators.with_tags(who, clip.get("hashtags"), job.get("campaign"))
+        from . import posting
         extras = creators.clip_extras(who, job.get("campaign")) if (who or job.get("campaign")) else None
-        if isinstance(clip.get("look"), dict) and clip["look"].get("cam"):       # a style with the streamer's cam
-            box = clip["look"].get("cam_src") or _cam_box(job, who, src)          # drawn on the style, else found
+        lk = clip.get("look") if isinstance(clip.get("look"), dict) else {}
+        if lk.get("cam") or clip.get("layout") in render._CAM_LAYOUTS:            # a style or layout with the streamer's cam
+            box = lk.get("cam_src") or _cam_box(job, who, src)                   # drawn on the style, else found
             if box:
                 extras = {**(extras or {}), "cam": box}
+        pol = lk.get("polish") if isinstance(lk.get("polish"), dict) else {}
+        if pol.get("music"):
+            mp = templates.music_path()
+            if mp:
+                extras = {**(extras or {}), "music": str(mp)}
+        if pol.get("bleep"):
+            terms = posting.effective_banned(job)
+            if terms and near:
+                cs_spans = []
+                pat_list = [re.compile(r"(?<!\w)" + re.escape(t) + r"(?!\w)", re.IGNORECASE) for t in terms]
+                c_off = clip["start"] - off
+                for w in near:
+                    wt = str(w.get("w") or "")
+                    if any(p.search(wt) for p in pat_list):
+                        ws, we = float(w.get("s") or 0) - c_off, float(w.get("e") or 0) - c_off
+                        if we > ws:
+                            cs_spans.append((max(0.0, ws - 0.05), we + 0.08))
+                if cs_spans:
+                    extras = {**(extras or {}), "censor_spans": cs_spans}
         need, got_h = int((job.get("options") or {}).get("quality") or 1080), int(job.get("height") or 0)
         clip["soft"] = bool(got_h and need > 1080 and got_h < need / 2)     # e.g. a 720p video with a zoomed-in cam
         out = render.render_clip(src, d / "clips", clip["id"], local, near, job["width"], job["height"], extras=extras)
         clip.update(out, status="done", version=clip.get("version", 0) + 1, error=None)
+        posting.check_clip_safety(job, clip, near)
         post = {k: clip[k] for k in ("title", "description", "hashtags", "hook", "start", "end", "score")}
         (d / "clips" / f"{clip['id']}.json").write_text(json.dumps(post, indent=1), encoding="utf-8")
         if clip["version"] == 1:
@@ -1271,7 +1297,8 @@ def _run_job(job):
             if meta["is_live"]:
                 raise RuntimeError("This link is a live stream, so it would never finish downloading. Open the creator, "
                                    "put this link under Setup, and press Start recording instead.")
-            _set(job, title=meta["title"], uploader=meta["uploader"], duration=meta["duration"])
+            _set(job, title=meta["title"], uploader=meta["uploader"], duration=meta["duration"],
+                 heatmap=meta.get("heatmap") or [])
             if not job.get("thumb") and media.save_thumb(d, url=src["url"]):
                 _set(job, thumb=True)
             usage.set_context(job["creator"], meta["title"])
@@ -1306,6 +1333,7 @@ def _run_job(job):
     hi = min(len(audio), int(o["range_end"] * 16000)) if o["range_end"] else len(audio)
     span = (hi - lo) / 16000
     db = media.loudness_per_second(audio[lo:hi])
+    action = media.audio_spikes(audio[lo:hi], db)
 
     vlock, vstate = threading.Lock(), {}
 
@@ -1452,10 +1480,15 @@ def _run_job(job):
             continue
         quota = max(1, math.ceil(left / (len(blocks) - bi)))
         s0 = int((a - lo) / 16000)
+        s1 = s0 + int((b - a) / 16000) + 1
+        r_off = shift
+        replay = [{"s": p["s"] - r_off, "e": p["e"] - r_off, "v": p["v"]}
+                  for p in (job.get("heatmap") or []) if p["e"] >= a / 16000 and p["s"] <= b / 16000]
         try:
-            found, ai = brain.find_clips(bw, db[s0: s0 + int((b - a) / 16000) + 1], (b - a) / 16000, job["title"],
+            found, ai = brain.find_clips(bw, db[s0:s1], (b - a) / 16000, job["title"],
                                          job["uploader"], quota, int(o["min_len"]), int(o["max_len"]), notes.append,
-                                         game=game, force=bool(o.get("force")), focus=o.get("focus", ""))
+                                         game=game, force=bool(o.get("force")), focus=o.get("focus", ""),
+                                         action=action[s0:s1], replay=replay)
         except brain.NoAI as e:
             if not job["clips"]:
                 raise RuntimeError(f"No clips were made. {e}") from e
@@ -1489,9 +1522,9 @@ def _run_job(job):
                 c["description"], c["fixed_description"] = o["description_text"], True
             else:                          # no description of their own: 3 to 5 fitting hashtags go at the end of the AI's
                 hashtags.apply(c, words, job["title"], job["uploader"], game)
-            # Only the gameplay layout uses a webcam, so it is only looked for then, and only once: a
+            # Only cam layouts use a webcam, so it is only looked for then, and only once: a
             # stream with no webcam is not looked for again on every clip of it.
-            if o["layout"] == "gameplay" and face is False:
+            if o["layout"] in render._CAM_LAYOUTS and face is False:
                 face = _facecam(job)
             if face:
                 c["facecam"] = face

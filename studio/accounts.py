@@ -24,7 +24,23 @@ _states: dict = {}   # one-time values for the connect redirects: state -> (user
 
 SECRET_KEYS = ("discord_webhook", "telegram_token")
 SETTING_DEFAULTS = {"discord_webhook": "", "telegram_token": "", "telegram_chat": "", "paused": False,
-                    "digest_hour": 8, "last_digest": "", "tour_done": False, "os_seen": False, "rated": False, "day_limit": 3}
+                    "digest_hour": 8, "last_digest": "", "tour_done": False, "os_seen": False, "rated": False, "day_limit": 3,
+                    "banned_words": []}
+
+
+def clean_banned_words(v) -> list:
+    """Comma/newline-separated words or a list: cleaned, deduplicated, capped at 100."""
+    items = re.split(r"[\n,]+", v) if isinstance(v, str) else (list(v) if isinstance(v, list) else [])
+    out, seen = [], set()
+    for raw in items:
+        w = re.sub(r"\s+", " ", re.sub(r"[\x00-\x1f\x7f]+", " ", str(raw or ""))).strip()[:40]
+        key = w.lower()
+        if w and key not in seen:
+            seen.add(key)
+            out.append(w)
+            if len(out) >= 100:
+                break
+    return out
 
 YT_SCOPES = "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly"
 IG = "https://graph.instagram.com"
@@ -283,6 +299,8 @@ def save_settings(patch: dict) -> dict:
                 v = max(0, min(23, int(v)))
             elif k == "day_limit":
                 v = max(1, min(20, int(v)))  # most posts the schedule takes on one day
+            elif k == "banned_words":
+                v = clean_banned_words(v)
             else:
                 v = str(v).strip()[:300]
                 if k == "discord_webhook" and v and not v.startswith("https://discord.com/api/webhooks/"):

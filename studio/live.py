@@ -867,7 +867,7 @@ class Session:
             return
         # Only the gameplay layout uses a webcam, and only once the clip's own file is written: the
         # webcam is looked for in it, once per stream.
-        if clip.get("layout") == "gameplay":
+        if clip.get("layout") in render._CAM_LAYOUTS:
             if not self.facecam_checked:
                 self.facecam_box = self._find_facecam(clip["src"])
                 self.facecam_checked = True

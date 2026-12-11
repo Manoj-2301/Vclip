@@ -1,6 +1,7 @@
 """Getting video in: link download, probing, audio extraction, loudness."""
 import json
 import re
+import shutil
 import subprocess
 import time
 from pathlib import Path
@@ -131,12 +132,28 @@ class _Quiet:
     def error(self, m): pass
 
 
+def _js_runtimes() -> dict:
+    """JS runtimes available to yt-dlp for YouTube challenge solving (yt-dlp enables only deno by default)."""
+    found = {name: {} for exe, name in (("deno", "deno"), ("node", "node"), ("bun", "bun"), ("qjs", "quickjs"))
+             if shutil.which(exe)}
+    return found or {"deno": {}}
+
+
+def _cookie_opts() -> dict:
+    if config.YT_COOKIES and Path(config.YT_COOKIES).is_file():
+        return {"cookiefile": config.YT_COOKIES}
+    if config.YT_COOKIES_BROWSER:
+        return {"cookiesfrombrowser": (config.YT_COOKIES_BROWSER,)}
+    return {}
+
+
 def _ydl(opts):
     import yt_dlp
     # a channel or playlist link is answered as "a list" straight away, never walked video by video
     return yt_dlp.YoutubeDL({"noplaylist": True, "quiet": True, "no_warnings": True, "logger": _Quiet(),
                              "extract_flat": "in_playlist", "playlistend": 1, "socket_timeout": 20,
-                             "concurrent_fragment_downloads": 4, **opts})
+                             "concurrent_fragment_downloads": 4, "js_runtimes": _js_runtimes(),
+                             **_cookie_opts(), **opts})
 
 
 def _video_format(height):
@@ -151,6 +168,30 @@ def _biggest(job_dir: Path, stem: str) -> Path:
     return files[0]
 
 
+def _heatmap_peaks(raw, limit=25) -> list:
+    """Top 'Most Replayed' peaks from yt-dlp metadata, without storing thousands of points."""
+    out = []
+    for row in raw if isinstance(raw, list) else []:
+        if not isinstance(row, dict):
+            continue
+        try:
+            s, e, v = float(row.get("start_time", 0)), float(row.get("end_time", 0)), float(row.get("value", 0))
+        except (TypeError, ValueError):
+            continue
+        if e > s and v >= 0.45:
+            out.append({"s": round(s, 1), "e": round(e, 1), "v": round(v, 2)})
+    out.sort(key=lambda x: -x["v"])
+    kept = []
+    for p in out:
+        if any(abs(p["s"] - k["s"]) < 12 for k in kept):
+            continue
+        kept.append(p)
+        if len(kept) >= limit:
+            break
+    kept.sort(key=lambda x: x["s"])
+    return kept
+
+
 def info(url: str) -> dict:
     """Title, channel and length, without downloading anything."""
     def work(x):
@@ -159,7 +200,8 @@ def info(url: str) -> dict:
     i = _yt(url, work)
     return {"title": i.get("title") or "", "uploader": i.get("uploader") or i.get("channel") or "",
             "duration": float(i.get("duration") or 0), "is_live": bool(i.get("is_live")),
-            "thumbnail": i.get("thumbnail") or "", "kind": i.get("_type") or "video"}
+            "thumbnail": i.get("thumbnail") or "", "kind": i.get("_type") or "video",
+            "heatmap": _heatmap_peaks(i.get("heatmap"))}
 
 
 def youtube_words(url: str):
@@ -357,7 +399,8 @@ def download_cobalt(url: str, job_dir: Path, height: int = 1080, on_progress=Non
         headers["Authorization"] = f"Bearer {config.COBALT_KEY}"
     q = str(min(max(int(height or 1080), 360), 1080))
     try:
-        with httpx.Client(trust_env=not _is_loopback(config.COBALT_URL), timeout=30) as c:
+        with httpx.Client(trust_env=not _is_loopback(config.COBALT_URL),
+                          timeout=httpx.Timeout(30.0, connect=3.0)) as c:
             r = c.post(config.COBALT_URL + "/", headers=headers,
                        json={"url": url, "videoQuality": q, "youtubeVideoCodec": "h264"})
         if r.status_code != 200:
@@ -401,6 +444,27 @@ def download_cobalt(url: str, job_dir: Path, height: int = 1080, on_progress=Non
     return None
 
 
+def _download_with_fallback(url: str, job_dir: Path, stem: str, base_opts: dict):
+    """Run yt-dlp with aria2c when enabled, falling back to yt-dlp's native downloader if aria2c is refused."""
+    aria = _aria2c_opts()
+
+    def work(x):
+        if aria:
+            try:
+                with _ydl({**base_opts, **aria, **x}) as ydl:
+                    ydl.download([url])
+                return
+            except Exception as e:  # noqa: BLE001
+                if _BOT_CHECK.search(str(e)):
+                    raise
+                for p in list(job_dir.glob(stem + ".*.part")) + list(job_dir.glob(stem + ".*.aria2")):
+                    p.unlink(missing_ok=True)
+        with _ydl({**base_opts, **x}) as ydl:
+            ydl.download([url])
+
+    _yt(url, work)
+
+
 def download_audio(url: str, job_dir: Path, on_progress=None) -> Path:
     """Audio only: a few seconds even for long videos, and all the AI needs to pick clips."""
     def hook(d):
@@ -408,21 +472,17 @@ def download_audio(url: str, job_dir: Path, on_progress=None) -> Path:
         if on_progress and d.get("status") == "downloading" and total:
             on_progress(d.get("downloaded_bytes", 0) / total)
 
-    def work(x):
-        with _ydl({"format": "ba[ext=m4a]/ba/worst", "outtmpl": str(job_dir / "audio_src.%(ext)s"),
-                   "progress_hooks": [hook], **_aria2c_opts(), **x}) as ydl:
-            ydl.download([url])
-    _yt(url, work)
+    _download_with_fallback(url, job_dir, "audio_src",
+                            {"format": "ba[ext=m4a]/ba/worst", "outtmpl": str(job_dir / "audio_src.%(ext)s"),
+                             "progress_hooks": [hook]})
     return _biggest(job_dir, "audio_src")
 
 
 def download(url: str, job_dir: Path, height=720) -> Path:
     """The whole video. Used for shorter videos, where this is quicker than fetching pieces."""
-    def work(x):
-        with _ydl({"format": _video_format(height), "merge_output_format": "mp4",
-                   "outtmpl": str(job_dir / "source.%(ext)s"), **_aria2c_opts(), **x}) as ydl:
-            ydl.download([url])
-    _yt(url, work)
+    _download_with_fallback(url, job_dir, "source",
+                            {"format": _video_format(height), "merge_output_format": "mp4",
+                             "outtmpl": str(job_dir / "source.%(ext)s")})
     return _biggest(job_dir, "source")
 
 
@@ -502,4 +562,33 @@ def loudness_per_second(audio: np.ndarray) -> np.ndarray:
         b = min(n, a + LOUDNESS_PIECE)
         x = audio[a * 16000: b * 16000].reshape(b - a, 16000).astype(np.float32) / 32768.0
         out[a:b] = 20 * np.log10(np.sqrt((x ** 2).mean(axis=1) + 1e-10))
+    return out
+
+
+def audio_spikes(audio: np.ndarray, db: np.ndarray = None) -> np.ndarray:
+    """Per-second boolean mask for non-speech action cues: sudden loudness jumps and 2-4 kHz bursts
+    (shouting, gunfire, impacts). Runs in-memory in 10-minute chunks so long videos stay tiny."""
+    if db is None:
+        db = loudness_per_second(audio)
+    n = min(len(db), len(audio) // 16000)
+    if n < 6:
+        return np.zeros(max(1, len(db)), dtype=bool)
+    band = np.zeros(n, dtype=np.float32)
+    for a in range(0, n, LOUDNESS_PIECE):
+        b = min(n, a + LOUDNESS_PIECE)
+        # 16 sub-frames of 1000 samples per second -> 16 Hz/bin -> bins 125..250 cover 2-4 kHz
+        x = audio[a * 16000: b * 16000].reshape(b - a, 16, 1000).astype(np.float32) / 32768.0
+        spec = np.abs(np.fft.rfft(x, axis=2))[:, :, 125:251]
+        band[a:b] = np.sqrt((spec ** 2).mean(axis=(1, 2)) + 1e-12)
+    med_b = float(np.median(band))
+    std_b = float(band.std()) + 1e-6
+    shout = (band > med_b + 2.2 * std_b) & (db[:n] > -34.0)
+    # Sudden jump over trailing 60-second baseline (vectorized)
+    pad = np.pad(db[:n], (60, 0), mode="edge")
+    win = np.lib.stride_tricks.sliding_window_view(pad, 60)[:n]
+    base = np.median(win, axis=1)
+    jump = (db[:n] > base + 6.5) & (db[:n] > -30.0)
+    jump[:4] = False
+    out = np.zeros(len(db), dtype=bool)
+    out[:n] = shout | jump
     return out

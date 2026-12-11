@@ -1,4 +1,5 @@
 """Post queue: decides when each finished clip goes to which account, posts it, and tracks views."""
+import re
 import secrets
 import threading
 import time
@@ -81,7 +82,64 @@ def _when(at) -> float:
     return max(t, time.time())
 
 
-def enqueue(job, clip, account_ids, now=False, at=None, day=None, gap_min=None, cap=None) -> list:
+def effective_banned(job: dict) -> list:
+    """Account + creator restricted words, deduplicated."""
+    uid = ctx.uid_or_none() or (job or {}).get("user")
+    if not uid:
+        return []
+    def _read_words():
+        c = creators.get(job["creator"]) if (job or {}).get("creator") else None
+        raw = list(accounts.settings().get("banned_words") or []) + list((c or {}).get("banned_words") or [])
+        return accounts.clean_banned_words(raw)
+    if ctx.uid_or_none() == uid:
+        return _read_words()
+    with ctx.as_user(uid):
+        return _read_words()
+
+
+def find_banned(clip: dict, words: list = None, banned: list = None) -> list:
+    """Return any restricted terms appearing in clip title/hook/description/hashtags or spoken words."""
+    terms = accounts.clean_banned_words(banned or [])
+    if not terms:
+        return []
+    parts = [clip.get("title") or "", clip.get("hook") or "", clip.get("description") or "",
+             " ".join(str(t) for t in (clip.get("hashtags") or []))]
+    if words:
+        parts.append(" ".join(str(w.get("w") or "") for w in words))
+    hay = "\n".join(parts)
+    if not hay.strip():
+        return []
+    matched = []
+    for term in terms:
+        pat = r"(?<!\w)" + re.escape(term) + r"(?!\w)"
+        if re.search(pat, hay, re.IGNORECASE):
+            matched.append(term)
+    return matched
+
+
+def check_clip_safety(job: dict, clip: dict, words: list = None) -> list:
+    """Tag clip with flagged_words and needs_review when any restricted word matches."""
+    if words is None and job and job.get("dir"):
+        try:
+            all_w = json.loads((Path(job["dir"]) / "words.json").read_text(encoding="utf-8"))
+            s, e = float(clip.get("start") or 0), float(clip.get("end") or 0)
+            words = [w for w in all_w if s - 0.5 <= float(w.get("s") or 0) <= e + 0.5]
+        except Exception:  # noqa: BLE001
+            words = []
+    matched = find_banned(clip, words, effective_banned(job))
+    if matched:
+        clip["flagged_words"] = matched
+        clip["needs_review"] = not bool(clip.get("review_cleared"))
+    else:
+        clip.pop("flagged_words", None)
+        clip.pop("needs_review", None)
+    return matched
+
+
+def enqueue(job, clip, account_ids, now=False, at=None, day=None, gap_min=None, cap=None, allow_flagged=False) -> list:
+    if not allow_flagged and clip.get("needs_review") and not clip.get("review_cleared"):
+        bad = ", ".join(clip.get("flagged_words") or []) or "restricted words"
+        raise ValueError(f"This clip contains restricted words ({bad}). Review and approve it before posting.")
     c = creators.get(job["creator"]) or creators.DEFAULTS
     gap_min = c["post_gap_min"] if gap_min is None else gap_min    # a campaign's auto-post brings its own spacing
     cap = c["daily_cap"] if cap is None else cap
@@ -126,6 +184,12 @@ def enqueue(job, clip, account_ids, now=False, at=None, day=None, gap_min=None, 
 def on_clip_ready(job, clip):
     """Called once when a clip first finishes rendering. A clip made for a campaign with auto-post on goes by the
     campaign's settings (from a video, an upload or a recording alike); otherwise by its streamer's auto-post."""
+    if clip.get("needs_review") and not clip.get("review_cleared"):
+        bad = ", ".join(clip.get("flagged_words") or [])
+        if job.get("creator"):
+            creators.log(job["creator"], f"Held from auto-post for review ({bad}): {clip.get('title') or clip.get('hook')}")
+        alerts.notify(f"clip held for review ({bad}): {clip.get('title') or clip.get('hook') or clip['id']}", kind="post")
+        return
     e = creators.campaign(None, job.get("campaign")) if job.get("campaign") else None
     ap = (e or {}).get("autopost") or {}
     if e and e.get("ready", True) and ap.get("on") and ap.get("accounts"):

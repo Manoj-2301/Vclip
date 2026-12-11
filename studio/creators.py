@@ -34,7 +34,7 @@ DEFAULTS = {"name": "", "channel": "", "style": "bounce", "layout": "blur", "cap
             # style that has a cam (cam_auto) or set by hand; cam_none: looked, there's no separate cam
             "cam": None, "cam_auto": False, "cam_none": False,
             # the captions' language for this streamer's clips ("": as spoken), and the quality videos are fetched in
-            "cap_lang": "", "quality": 720}
+            "cap_lang": "", "quality": 720, "banned_words": []}
 LOGO_POS = ("tl", "tc", "tr", "bl", "bc", "br", "full")
 LOGO_TYPES = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp4", ".mov", ".webm")
 PLATFORMS = ("youtube", "twitch", "kick")
@@ -495,6 +495,9 @@ def _clean(data: dict) -> dict:
             v = str(v)[:12]
             if v and not templates.get(v):
                 raise ValueError("That style isn't there any more. Pick another one.")
+        elif k == "banned_words":
+            from . import accounts
+            v = accounts.clean_banned_words(v)
         else:
             v = str(v).strip()[:300]
         out[k] = v
