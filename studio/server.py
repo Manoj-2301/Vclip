@@ -1284,11 +1284,15 @@ def search_job(jid: str, body: dict = Body(...)):
         raise HTTPException(400, "For live recordings, wait until the recording finishes or open the finished video.")
     if job["status"] in ("queued", "running", "live"):
         raise HTTPException(400, "This video is still being worked on.")
-    if not (jobs.job_dir(jid) / "words.json").is_file():
-        raise HTTPException(400, "This video has no transcript to search. Add the video again with your search.")
+    wf = jobs.job_dir(jid) / "words.json"
+    if not wf.is_file():
+        if job.get("status") == "done" and ((job.get("source") or {}).get("type") == "url" or jobs._source_files(job)):
+            wf.write_text("[]", encoding="utf-8")
+        else:
+            raise HTTPException(400, "This video has no transcript to search. Add the video again with your search.")
     if (job.get("source") or {}).get("type") != "url" and not jobs._source_files(job):
         raise HTTPException(400, "The original upload is no longer on our server. Upload the video again to search it.")
-    cleaned = jobs.clean_options({k: body.get(k) for k in ("query", "deep_scan", "max_clips", "min_len", "max_len") if body.get(k) is not None})
+    cleaned = jobs.clean_options({k: body.get(k) for k in ("query", "deep_scan", "max_clips", "min_len", "max_len", "mode", "range_start", "range_end") if body.get(k) is not None})
     q = str(cleaned.get("query") or "").strip()
     if len(q) < 2:
         raise HTTPException(400, "Type what moment to search for (e.g. speed backflip).")
@@ -1297,8 +1301,13 @@ def search_job(jid: str, body: dict = Body(...)):
     job["options"]["query"] = q
     if "deep_scan" in cleaned:
         job["options"]["deep_scan"] = cleaned["deep_scan"]
-    for k in ("max_clips", "min_len", "max_len"):
+    for k in ("max_clips", "min_len", "max_len", "mode"):
         if k in cleaned:
+            job["options"][k] = cleaned[k]
+    for k in ("range_start", "range_end"):
+        if k in body and body.get(k) in (None, ""):
+            job["options"][k] = None
+        elif k in cleaned:
             job["options"][k] = cleaned[k]
     if job["options"].get("min_len", 20) >= job["options"].get("max_len", 60):
         job["options"]["min_len"] = max(5, int(job["options"].get("max_len", 60)) - 5)

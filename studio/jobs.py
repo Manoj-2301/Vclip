@@ -12,7 +12,7 @@ import traceback
 import uuid
 from pathlib import Path
 
-from . import ai, brain, config, creators, ctx, facecam, fetch_model, games, hashtags, load, media, quality, render, roman, safe, templates, transcribe, usage
+from . import ai, brain, config, creators, ctx, facecam, fetch_model, games, hashtags, load, media, movie, quality, render, roman, safe, templates, transcribe, usage
 
 class _FairQueue:
     """Whose video is next. Each person has their own line and the lines take turns, so someone who adds ten
@@ -112,7 +112,7 @@ DEFAULTS = {"max_clips": 6, "min_len": 15, "max_len": 60, "style": "bounce", "la
             "range_start": None, "range_end": None, "captions": True, "hook_text": "", "description_text": "",
             "lang": "en",        # lang: the language spoken
             "template": "", "cap_lang": "",   # cap_lang: the captions' language ("" is the language spoken)
-            "query": "", "deep_scan": False}
+            "query": "", "deep_scan": False, "mode": "stream"}
 
 
 LIMITS = {"max_clips": (1, 20), "min_len": (5, 120), "max_len": (10, 180), "quality": (360, 2160)}
@@ -132,6 +132,9 @@ def clean_options(options) -> dict:
             continue
         if k == "query":
             out[k] = re.sub(r"\s+", " ", re.sub(r"[\x00-\x1f\x7f<>]+", " ", str(v or ""))).strip()[:180]
+            continue
+        if k == "mode":
+            out[k] = v if v in ("stream", "movie") else DEFAULTS["mode"]
             continue
         if k in ("hook_text", "description_text"):     # kept even when empty: it clears the creator's own text for this video
             out[k] = creators.clean_hook(v) if k == "hook_text" else creators.clean_description(v)
@@ -405,6 +408,8 @@ def create(source: dict, options: dict, enqueue=True, creator=None, kind="video"
             opts["look"] = {**opts["look"], "polish": {**(opts["look"].get("polish") or {}), "music": False}}
     if picked.get("layout") and not picked.get("template"):    # a layout chosen for this video (e.g. gameplay) wins
         opts["look"] = {**opts["look"], "layout": picked["layout"]}
+    elif opts.get("mode") == "movie" and not picked.get("template") and not picked.get("layout"):
+        opts["look"] = {**opts["look"], "layout": "blur", "cam": None}
     opts["layout"] = opts["look"]["layout"]
     if "quality" not in picked:                     # worked out from the style: as sharp as what it shows needs
         opts["quality"] = render.needed_height(opts["look"], (c or {}).get("cam"))
@@ -797,7 +802,7 @@ def render_one(job, clip, words):
                 usage.set_context(job.get("creator"), job.get("title") or "")
                 _listen(job, clip, src, off, words)
             except brain.NoSpeech as e:
-                if not clip.get("asked"):        # a break screen or music: left out (a clip someone asked for is still made)
+                if not clip.get("asked") and (job.get("options") or {}).get("mode") != "movie":        # a break screen or music: left out (a clip someone asked for or a movie clip is still made)
                     clip.update(status="dropped", error=None)
                     if clip.get("src"):
                         Path(clip["src"]).unlink(missing_ok=True)
@@ -892,7 +897,7 @@ def render_one(job, clip, words):
         from . import campaign_rules, posting
         extras = creators.clip_extras(who, job.get("campaign")) if (who or job.get("campaign")) else None
         lk = clip.get("look") if isinstance(clip.get("look"), dict) else {}
-        if lk.get("cam") or clip.get("layout") in render._CAM_LAYOUTS:            # a style or layout with the streamer's cam
+        if (job.get("options") or {}).get("mode") != "movie" and (lk.get("cam") or clip.get("layout") in render._CAM_LAYOUTS):            # a style or layout with the streamer's cam
             box = lk.get("cam_src") or _cam_box(job, who, src)                   # drawn on the style, else found
             if box:
                 extras = {**(extras or {}), "cam": box}
@@ -1299,15 +1304,15 @@ def _run_job(job):
     d = Path(job["dir"])
     o = job["options"]
     src = job["source"]
-    # Which game this is: what the creator set, or what the title says. It decides the extra rules the AI
-    # reads and the tags every post carries.
-    game = job.get("game") or ""
-    if not game and job.get("creator"):
+    # Which game this is: what the creator set, or what the title says (skipped in Movie mode).
+    is_movie = o.get("mode") == "movie"
+    game = "" if is_movie else (job.get("game") or "")
+    if not is_movie and not game and job.get("creator"):
         try:
             game = (creators.get(job["creator"]) or {}).get("game") or ""
         except Exception:  # noqa: BLE001
             game = ""
-    if not game:
+    if not is_movie and not game:
         game = games.detect(job["title"], src.get("name"))[0] or ""
     if game and job.get("game") != game:
         job["game"] = game
@@ -1554,7 +1559,7 @@ def _run_job(job):
             c["description"], c["fixed_description"] = o["description_text"], True
         else:
             hashtags.apply(c, words_src, job["title"], job["uploader"], game)
-        if o["layout"] in render._CAM_LAYOUTS and face is False:
+        if not is_movie and o["layout"] in render._CAM_LAYOUTS and face is False:
             face = _facecam(job)
         if face:
             c["facecam"] = face
@@ -1602,15 +1607,34 @@ def _run_job(job):
                   for p in (job.get("heatmap") or []) if p["e"] >= a / 16000 and p["s"] <= b / 16000]
         try:
             if query:
-                found, ai = brain.find_search_clips(bw, db[s0:s1], (b - a) / 16000, query, job["title"],
-                                                    job["uploader"], quota, int(o["min_len"]), int(o["max_len"]),
-                                                    chapters=ch_slice, action=action[s0:s1], replay=replay,
-                                                    focus=o.get("focus", ""), game=game)
+                if is_movie:
+                    found, ai = movie.find_search_clips(bw, db[s0:s1], (b - a) / 16000, query, job["title"],
+                                                        job["uploader"], quota, int(o["min_len"]), int(o["max_len"]),
+                                                        chapters=ch_slice, action=action[s0:s1], replay=replay,
+                                                        focus=o.get("focus", ""))
+                else:
+                    found, ai = brain.find_search_clips(bw, db[s0:s1], (b - a) / 16000, query, job["title"],
+                                                        job["uploader"], quota, int(o["min_len"]), int(o["max_len"]),
+                                                        chapters=ch_slice, action=action[s0:s1], replay=replay,
+                                                        focus=o.get("focus", ""), game=game)
+                for c in found:
+                    c["asked"] = True
             elif len(bw) < 8 and o.get("visual_only"):
                 found, ai = brain.find_visual_clips((b - a) / 16000, job["title"], job["uploader"],
                                                     quota, int(o["min_len"]), int(o["max_len"]),
                                                     peaks=replay, db=db[s0:s1], action=action[s0:s1],
                                                     focus=o.get("focus", ""), game=game)
+            elif is_movie:
+                found, ai = movie.find_clips(bw, db[s0:s1], (b - a) / 16000, job["title"],
+                                             job["uploader"], quota, int(o["min_len"]), int(o["max_len"]), notes.append,
+                                             force=bool(o.get("force")), focus=o.get("focus", ""),
+                                             action=action[s0:s1], replay=replay)
+                if not found and o.get("visual_only"):
+                    found, ai2 = brain.find_visual_clips((b - a) / 16000, job["title"], job["uploader"],
+                                                         quota, int(o["min_len"]), int(o["max_len"]),
+                                                         peaks=replay, db=db[s0:s1], action=action[s0:s1],
+                                                         focus=o.get("focus", ""), game=game)
+                    tokens += ai2.get("tokens", 0)
             else:
                 found, ai = brain.find_clips(bw, db[s0:s1], (b - a) / 16000, job["title"],
                                              job["uploader"], quota, int(o["min_len"]), int(o["max_len"]), notes.append,
@@ -1643,6 +1667,8 @@ def _run_job(job):
             found = keep
         for c in found:
             c["start"], c["end"] = c["start"] + shift, c["end"] + shift
+            if is_movie and job.get("source_path"):
+                movie.snap_clip_cuts(c, Path(job["source_path"]), words, int(o["min_len"]), int(o["max_len"]), job["duration"])
             _queue_clip(c, words)
         job["ai"] = {"model": model, "tokens": tokens, "note": "", "log": notes[-5:]}
         job["done_blocks"] = bi + 1       # a restart from here on carries on with the next part
@@ -1663,8 +1689,9 @@ def _run_job(job):
             for c in v_found:
                 if added_now >= int(o["max_clips"]):
                     break
-                if any(brain._overlaps(c["start"], c["end"], [x]) for x in job["clips"]):
+                if any(brain._overlaps(c["start"], c["end"], [x]) for x in job["clips"][base_clips:]):
                     continue
+                c["asked"] = True
                 _queue_clip(c, words)
             save(job)
     if futures:

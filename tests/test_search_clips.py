@@ -144,7 +144,9 @@ try:
             j_auto["options"]["search_only"] = True
             jobs._run_job(j_auto)
             check("jobs._run_job triggers Stage 2 visual fallback when Stage 1 yields 0 hits",
-                  j_auto["status"] == "done" and len(j_auto["clips"]) == 1 and j_auto["clips"][0].get("search_query") == "silent backflip",
+                  j_auto["status"] == "done" and len(j_auto["clips"]) == 1
+                  and j_auto["clips"][0].get("search_query") == "silent backflip"
+                  and j_auto["clips"][0].get("asked") is True,
                   f"status={j_auto['status']} clips={j_auto['clips']} stage={j_auto.get('stage')}")
 
         # Test POST /api/jobs/{jid}/search preserves existing clips and queues re-search
@@ -181,8 +183,8 @@ html_in = Path("web/index.html").read_text(encoding="utf-8").replace("\r\n", "\n
 misses = [i for i, (old, _new) in enumerate(ui_patch._PATCHES) if old not in html_in]
 check("all ui_patch entries apply cleanly", not misses, f"missing={misses}")
 patched_html = ui_patch.apply(html_in)
-check("UI exposes composer search (#o_query), deep scan (#o_deep), and job card search (jobsearch)",
-      all(tok in patched_html for tok in ("id=\"o_query\"", "id=\"o_deep\"", "data-act=\"jobsearch\"", "/search")))
+check("UI exposes composer search (#o_query), deep scan (#o_deep), mode (#o_mode), and job card search (jobsearch / togglesearch)",
+      all(tok in patched_html for tok in ("id=\"o_query\"", "id=\"o_deep\"", "id=\"o_mode\"", "data-act=\"togglesearch\"", "data-act=\"jobsearch\"", "/search")))
 
 print("\nALL PASSED" if not fails else f"\n{len(fails)} FAILED: {fails}")
 db.engine.dispose()
