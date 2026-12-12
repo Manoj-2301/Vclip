@@ -119,7 +119,7 @@ Prefer moments that fit this, and score moments that don't fit lower. It never c
 
 
 def _focus(focus) -> str:
-    f = _CTRL.sub(" ", str(focus or "")).replace("<", "‹").replace("{", "(").replace("}", ")").strip()[:300]
+    f = re.sub(r"[\x00-\x09\x0b-\x1f\x7f]+", " ", str(focus or "")).replace("<", "‹").replace("{", "(").replace("}", ")").strip()[:1500]
     return FOCUS.replace("{focus}", f) if f else ""
 
 
@@ -476,6 +476,204 @@ def find_clips(words, db, duration, title="", uploader="", max_clips=6, min_len=
             break
     clips.sort(key=lambda c: c["start"])
     return clips, {"model": used_model, "tokens": tokens, "note": note}
+
+
+def find_visual_clips(duration, title="", uploader="", max_clips=6, min_len=15, max_len=60,
+                      peaks=None, db=None, action=None, focus="", game=None):
+    """Pick clean non-overlapping visual clip windows using replay peaks, audio action spikes, or spacing,
+    and ask the AI (once) for theme-matching on-screen story hooks and titles."""
+    dur = float(duration or 0)
+    if dur < max(5.0, float(min_len)):
+        return [], {"model": None, "tokens": 0, "note": ""}
+    target_len = max(min(float(max_len), 32.0), float(min_len))
+    centers = []
+    for p in sorted(peaks or [], key=lambda x: -float(x.get("v") or 0)):
+        centers.append((float(p.get("s") or 0) + float(p.get("e") or 0)) / 2.0)
+    if action is not None and len(action):
+        for idx, hit in enumerate(action):
+            if hit:
+                centers.append(float(idx))
+    if db is not None and len(db) >= 4:
+        hi_idx = np.argsort(-np.asarray(db, dtype=np.float32))[:max_clips * 3]
+        centers.extend(float(i) for i in hi_idx)
+    step = dur / max(1, max_clips + 1)
+    for k in range(1, max_clips + 2):
+        centers.append(k * step)
+
+    windows = []
+    for ctr in centers:
+        s = max(0.0, min(dur - target_len, ctr - target_len * 0.45))
+        e = min(dur, s + target_len)
+        if e - s < min(float(min_len), dur) - 1:
+            continue
+        if _overlaps(s, e, windows):
+            continue
+        windows.append({"start": round(s, 2), "end": round(e, 2)})
+        if len(windows) >= max_clips:
+            break
+    windows.sort(key=lambda w: w["start"])
+    if not windows:
+        return [], {"model": None, "tokens": 0, "note": ""}
+
+    items, used_model, spent = [], None, 0
+    if ai.ready():
+        win_desc = "\n".join(f"- Clip {i+1}: {w['start']:.1f}s to {w['end']:.1f}s" for i, w in enumerate(windows))
+        prompt = (f"Write engaging on-screen story hooks, titles, and captions for {len(windows)} silent/visual short-form edits.\n"
+                  f"Video title: {_safe(title) or 'unknown'}\nChannel: {_safe(uploader) or 'unknown'}\n"
+                  + _game_rules(game) + _focus(focus)
+                  + f"\nReturn a JSON array of {len(windows)} items in order matching these windows:\n{win_desc}\n"
+                  + "Keep hooks punchy (2-7 words) so the on-screen text tells the story without spoken voiceover.")
+        try:
+            out, used_model, spent = ask_ai(prompt, purpose="Video: visual edit clips")
+            items = _items(out)
+        except Exception:  # noqa: BLE001
+            items = []
+
+    clips = []
+    for i, w in enumerate(windows):
+        c = dict(items[i]) if i < len(items) else {
+            "score": 82, "category": "other",
+            "hook": (_safe(title, 48) or f"Highlight #{i + 1}"),
+            "title": (_safe(title, 80) or f"Clip {i + 1}"),
+            "description": _safe(title, 180),
+            "hashtags": [], "reason": "Visual edit window",
+        }
+        clips.append(_tidy(c, w["start"], w["end"], game))
+    return clips, {"model": used_model, "tokens": spent, "note": ""}
+
+
+_SEARCH_STOP = {"the", "a", "an", "in", "on", "to", "of", "and", "or", "for", "with", "clip", "video", "find", "moment", "show", "get"}
+_VISUAL_SCHEMA = {
+    "type": "ARRAY",
+    "items": {
+        "type": "OBJECT",
+        "properties": {
+            "index": {"type": "INTEGER"},
+            "score": {"type": "INTEGER"},
+            "hook": {"type": "STRING"},
+            "title": {"type": "STRING"},
+            "description": {"type": "STRING"},
+            "hashtags": {"type": "ARRAY", "items": {"type": "STRING"}},
+            "reason": {"type": "STRING"},
+        },
+        "required": ["index", "score", "hook", "title", "reason"],
+    },
+}
+
+
+def find_search_clips(words, db, duration, query: str, title="", uploader="", max_clips=3, min_len=15, max_len=60,
+                      chapters=None, action=None, replay=None, focus="", game=None):
+    """Stage 1 targeted moment search over chapters and timestamped transcript. Strictly returns only query matches."""
+    q = _safe(query, 180)
+    chap_lines = [f"[{c['s']:.0f}-{c['e']:.0f}] CHAPTER: {_safe(c['title'], 120)}"
+                  for c in (chapters or []) if isinstance(c, dict) and c.get("title")]
+    if not q or (not words and not chap_lines):
+        return [], {"model": None, "tokens": 0, "note": ""}
+    q_words = [w for w in re.findall(r"[a-z0-9]+", q.lower()) if len(w) >= 2 and w not in _SEARCH_STOP]
+    lines = make_lines(words, loud_zscore(db), action=action, replay=replay) if words else []
+    if not lines and not chap_lines:
+        return [], {"model": None, "tokens": 0, "note": ""}
+
+    # Prioritize windows overlapping query keywords or chapters when transcript is long
+    hit_times = [ln["s"] for ln in lines if q.lower() in ln["text"].lower() or any(k in ln["text"].lower() for k in q_words)]
+    hit_times += [(c["s"] + c["e"]) / 2 for c in (chapters or []) if any(k in str(c.get("title", "")).lower() for k in q_words)]
+
+    chunks = []
+    if not lines or len(words) < 60 or duration <= WINDOW_SEC:
+        chunks.append((0.0, float(duration), lines))
+    else:
+        a = 0.0
+        while a < duration:
+            b = min(float(duration), a + WINDOW_SEC)
+            sub = [ln for ln in lines if a - 2 <= ln["s"] < b]
+            if sub:
+                chunks.append((a, b, sub))
+            if b >= duration:
+                break
+            a += WINDOW_SEC - OVERLAP_SEC
+        if hit_times:
+            chunks.sort(key=lambda ch: -sum(1 for t in hit_times if ch[0] <= t <= ch[1]))
+
+    found, tokens, used_model = [], 0, None
+    chap_block = ("\nChapters:\n" + "\n".join(chap_lines[:40]) + "\n") if chap_lines else ""
+    for a, b, sub in chunks[:8]:
+        body_txt = _fmt(sub) if sub else "(no dialogue; match the relevant CHAPTER window above)"
+        prompt = (
+            f"You are searching a video for a SPECIFIC moment requested by the user.\n"
+            f"USER SEARCH QUERY: \"{q}\"\n"
+            f"Video title: {_safe(title) or 'unknown'}\nChannel: {_safe(uploader) or 'unknown'}\n"
+            + chap_block + _game_rules(game) + _focus(focus)
+            + f"\nReturn ONLY up to {max_clips} clips whose transcript or chapter/action clearly matches \"{q}\".\n"
+            + "CRITICAL RULE: Do NOT fill the list with unrelated clips. If this part of the video does not contain the requested moment, return [].\n"
+            + _rules(min_len, max_len, body_txt)
+        )
+        try:
+            out, used_model, spent = ask_ai(prompt, purpose="Video: search moment", temperature=0.2)
+            tokens += spent
+            found += [c for c in _items(out) if a - 5 <= _num(c.get("start"), -1) < b]
+        except Exception:  # noqa: BLE001
+            continue
+
+    clips = []
+    for c in sorted(found, key=lambda c: -_num(c.get("score"))):
+        if words and lines:
+            s, e = _snap(c, lines, words, min_len, max_len, duration)
+        else:
+            s0, e0 = max(0.0, _num(c.get("start"), -1)), min(float(duration), _num(c.get("end"), -1))
+            s, e = (round(s0, 2), round(max(e0, min(float(duration), s0 + min_len)), 2)) if s0 >= 0 and e0 > s0 else (0.0, 0.0)
+        if e - s < min(min_len, duration) - 1 or _overlaps(s, e, clips):
+            continue
+        clips.append(_tidy(c, s, e, game))
+        if len(clips) >= max_clips:
+            break
+    clips.sort(key=lambda c: c["start"])
+    return clips, {"model": used_model, "tokens": tokens, "note": ""}
+
+
+def find_visual_search_clips(duration, query: str, sheets: list, title="", uploader="",
+                             max_clips=3, min_len=15, max_len=60, game=None):
+    """Stage 2 visual fallback: locate searched moments on labeled storyboard contact sheets."""
+    q = _safe(query, 180)
+    if not q or not sheets or not ai.ready():
+        return [], {"model": None, "tokens": 0, "note": ""}
+    idx_to_ts = {idx: ts for _jpg, pairs in sheets for idx, ts in pairs}
+    imgs = [(jpg, "image/jpeg") for jpg, _pairs in sheets]
+    ts_list = ", ".join(f"#{idx}={int(ts // 60)}:{int(ts % 60):02d}" for idx, ts in sorted(idx_to_ts.items()))
+    prompt = (
+        f"Look at the attached timestamped video storyboard contact sheets.\n"
+        f"Each frame is labeled top-left with #<index> <timestamp>.\n"
+        f"Available frame indices: {ts_list}\n"
+        f"Video title: {_safe(title) or 'unknown'} | Channel: {_safe(uploader) or 'unknown'}\n"
+        f"USER SEARCH QUERY: \"{q}\"\n\n"
+        f"Pick up to {max_clips} frame numbers (#index) that visually show \"{q}\" (or the moment right around it).\n"
+        f"Return a JSON array of matching items (`index` integer, `score` 0-100, punchy `hook`, `title`, `description`, `hashtags`, `reason`).\n"
+        f"If NONE of the frames depict \"{q}\", return [] strictly."
+    )
+    try:
+        out, used_model, spent = ask_ai(prompt, schema=_VISUAL_SCHEMA, purpose="Video: visual moment search",
+                                        temperature=0.2, images=imgs)
+    except Exception:  # noqa: BLE001
+        return [], {"model": None, "tokens": 0, "note": ""}
+
+    target_len = max(min(float(max_len), 28.0), float(min_len))
+    clips = []
+    for c in sorted(_items(out), key=lambda x: -_num(x.get("score"))):
+        try:
+            idx = int(c.get("index"))
+        except (TypeError, ValueError):
+            continue
+        if idx not in idx_to_ts:
+            continue
+        ts = float(idx_to_ts[idx])
+        s = max(0.0, min(float(duration) - target_len, ts - target_len * 0.35))
+        e = min(float(duration), s + target_len)
+        if e - s < min(min_len, float(duration)) - 1 or _overlaps(s, e, clips):
+            continue
+        clips.append(_tidy({**c, "score": max(75, int(_num(c.get("score"), 85)))}, s, e, game))
+        if len(clips) >= max_clips:
+            break
+    clips.sort(key=lambda c: c["start"])
+    return clips, {"model": used_model, "tokens": spent, "note": ""}
 
 
 def find_live_clips(words, z, now, chat=None, title="", uploader="", min_len=15, max_len=60, existing=(), game=None):

@@ -871,12 +871,20 @@ def _render_in(work: Path, src: Path, out_dir: Path, name: str, start, end, layo
         pc = polish.get("progress_color") or "FF2E63"
         fc += f";color=c=0x{pc}@0.92:s={w}x8:d={dur:.2f}[pbar];[{last}][pbar]overlay=x='-w+w*t/{dur:.3f}':y={h - 8}:shortest=1[vp]"
         last = "vp"
-    # Audio path: default keeps fast -af loudnorm; opt-in bleep/music build into filter_complex
+    # Audio path: default keeps fast -af loudnorm; campaign audio/SFX ducking and opt-in bleep/music build into filter_complex
     audio_map, audio_af = "0:a:0", ["-af", "loudnorm=I=-14:TP=-1.5:LRA=11"]
-    music_file = extras.get("music") if polish.get("music") else None
+    camp_music = extras.get("campaign_music")
+    src_vol = extras.get("source_vol")
+    music_file = camp_music or (extras.get("music") if polish.get("music") else None)
     use_bleep = bool(polish.get("bleep") and spans)
     use_music = bool(music_file and Path(str(music_file)).is_file())
-    if use_bleep or use_music:
+    mute_src = src_vol is not None and float(src_vol) <= 0.005
+    duck_src = src_vol is not None and 0.005 < float(src_vol) < 0.99
+    if mute_src and not use_music:
+        audio_af = []
+        fc += ";[0:a:0]volume=0[aout]"
+        audio_map = "[aout]"
+    elif use_bleep or use_music or duck_src:
         audio_af = []
         alast = "0:a:0"
         if use_bleep:
@@ -888,17 +896,26 @@ def _render_in(work: Path, src: Path, out_dir: Path, name: str, start, end, layo
             alast = "ab0"
         if use_music:
             more += ["-stream_loop", "-1", "-i", str(music_file)]
-            mv = max(0.05, min(0.6, float(polish.get("music_vol") or 18) / 100.0))
-            if polish.get("music_riser") and dur > 4.0:
-                r0, rmax = dur - 3.0, min(0.85, mv * 2.4)
-                vol_expr = f"if(gt(t,{r0:.2f}),{mv:.2f}+({rmax:.2f}-{mv:.2f})*(t-{r0:.2f})/3.0,{mv:.2f})"
-                fc += f";[{n}:a]volume='{vol_expr}':eval=frame[mbed]"
+            if camp_music:
+                sv = float(src_vol) if src_vol is not None else 0.15
+                fc += f";[{alast}]volume={sv:.2f}[asrc];[{n}:a]volume=1.00[cmus];[asrc][cmus]amix=inputs=2:duration=first:normalize=0[amx]"
+                alast = "amx"
             else:
-                fc += f";[{n}:a]volume={mv:.2f}[mbed]"
-            fc += f";[{alast}][mbed]amix=inputs=2:duration=first:normalize=0[amx]"
-            alast = "amx"
+                mv = max(0.05, min(0.6, float(polish.get("music_vol") or 18) / 100.0))
+                if polish.get("music_riser") and dur > 4.0:
+                    r0, rmax = dur - 3.0, min(0.85, mv * 2.4)
+                    vol_expr = f"if(gt(t,{r0:.2f}),{mv:.2f}+({rmax:.2f}-{mv:.2f})*(t-{r0:.2f})/3.0,{mv:.2f})"
+                    fc += f";[{n}:a]volume='{vol_expr}':eval=frame[mbed]"
+                else:
+                    fc += f";[{n}:a]volume={mv:.2f}[mbed]"
+                fc += f";[{alast}][mbed]amix=inputs=2:duration=first:normalize=0[amx]"
+                alast = "amx"
             n += 1
-        fc += f";[{alast}]loudnorm=I=-14:TP=-1.5:LRA=11[aout]"
+        fc += f";[{alast}]loudnorm=I=-14:TP=-1.5:LRA=11[anorm]"
+        if duck_src and not camp_music:
+            fc += f";[anorm]volume={float(src_vol):.2f}[aout]"
+        else:
+            fc += ";[anorm]acopy[aout]"
         audio_map = "[aout]"
     base = ["ffmpeg", "-y", "-v", "error", "-ss", f"{start:.2f}", "-t", f"{dur:.2f}", "-i", str(src), *more,
             "-filter_complex", fc, "-map", f"[{last}]", "-map", audio_map, *audio_af,

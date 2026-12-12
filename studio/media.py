@@ -198,10 +198,13 @@ def info(url: str) -> dict:
         with _ydl(x) as ydl:
             return ydl.extract_info(url, download=False)
     i = _yt(url, work)
+    chaps = [{"s": round(float(c.get("start_time") or 0), 2), "e": round(float(c.get("end_time") or 0), 2),
+              "title": str(c.get("title") or "").strip()[:140]}
+             for c in (i.get("chapters") or []) if isinstance(c, dict) and str(c.get("title") or "").strip()]
     return {"title": i.get("title") or "", "uploader": i.get("uploader") or i.get("channel") or "",
             "duration": float(i.get("duration") or 0), "is_live": bool(i.get("is_live")),
             "thumbnail": i.get("thumbnail") or "", "kind": i.get("_type") or "video",
-            "heatmap": _heatmap_peaks(i.get("heatmap"))}
+            "heatmap": _heatmap_peaks(i.get("heatmap")), "chapters": chaps[:120]}
 
 
 def youtube_words(url: str):
@@ -592,3 +595,90 @@ def audio_spikes(audio: np.ndarray, db: np.ndarray = None) -> np.ndarray:
     out = np.zeros(len(db), dtype=bool)
     out[:n] = shout | jump
     return out
+
+
+def _direct_stream_url(url: str) -> str:
+    """Best-effort direct video stream URL for lightweight frame seeking on very long VODs."""
+    try:
+        def work(x):
+            with _ydl({**x, "format": "worst[ext=mp4]/worst"}) as ydl:
+                inf = ydl.extract_info(url, download=False)
+                return str(inf.get("url") or "")
+        return _yt(url, work) or ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def make_storyboard(timestamps: list[float], video_path: Path | None = None, url: str = "",
+                    cols: int = 4, per_sheet: int = 20) -> list[tuple[bytes, list[tuple[int, float]]]]:
+    """Sample tiny timestamped frames into 1+ JPEG contact sheets for fast Stage 2 vision search."""
+    import io
+    from PIL import Image, ImageDraw, ImageFont
+
+    src = str(video_path) if (video_path and Path(video_path).is_file()) else (_direct_stream_url(url) if url else "")
+    if not src or not timestamps:
+        return []
+    ts_list = sorted({round(max(0.0, float(t)), 1) for t in timestamps})[:60]
+    frames = []  # (idx, ts, PIL.Image)
+
+    cap = None
+    if video_path and Path(video_path).is_file():
+        try:
+            import cv2
+            cap = cv2.VideoCapture(src)
+            if not cap.isOpened():
+                cap = None
+        except Exception:  # noqa: BLE001
+            cap = None
+
+    tw, th = 320, 180
+    for idx, ts in enumerate(ts_list, 1):
+        im = None
+        if cap is not None:
+            try:
+                import cv2
+                cap.set(cv2.CAP_PROP_POS_MSEC, ts * 1000.0)
+                ok, mat = cap.read()
+                if ok and mat is not None:
+                    im = Image.fromarray(cv2.cvtColor(mat, cv2.COLOR_BGR2RGB)).resize((tw, th), Image.Resampling.BILINEAR)
+            except Exception:  # noqa: BLE001
+                im = None
+        if im is None:
+            try:
+                p = subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{ts:.2f}", "-i", src,
+                                    "-frames:v", "1", "-vf", f"scale={tw}:{th}:force_original_aspect_ratio=decrease,pad={tw}:{th}:(ow-iw)/2:(oh-ih)/2",
+                                    "-f", "image2pipe", "-vcodec", "mjpeg", "-q:v", "5", "pipe:1"],
+                                   capture_output=True, timeout=15, creationflags=NO_WINDOW)
+                if p.returncode == 0 and p.stdout:
+                    im = Image.open(io.BytesIO(p.stdout)).convert("RGB")
+            except Exception:  # noqa: BLE001
+                im = None
+        if im is not None:
+            frames.append((idx, ts, im))
+    if cap is not None:
+        cap.release()
+    if not frames:
+        return []
+
+    font = ImageFont.load_default()
+    sheets = []
+    for off in range(0, len(frames), per_sheet):
+        chunk = frames[off:off + per_sheet]
+        rows = (len(chunk) + cols - 1) // cols
+        board = Image.new("RGB", (cols * tw, rows * th), (12, 14, 18))
+        draw = ImageDraw.Draw(board)
+        meta_list = []
+        for pos, (idx, ts, im) in enumerate(chunk):
+            r, c = divmod(pos, cols)
+            x, y = c * tw, r * th
+            board.paste(im, (x, y))
+            mm, ss = divmod(int(ts), 60)
+            hh, mm = divmod(mm, 60)
+            lbl = f"#{idx} {hh}:{mm:02d}:{ss:02d}" if hh else f"#{idx} {mm:02d}:{ss:02d}"
+            draw.rectangle([x + 4, y + 4, x + 118, y + 24], fill=(10, 12, 16))
+            draw.text((x + 8, y + 7), lbl, fill=(255, 225, 40), font=font)
+            meta_list.append((idx, ts))
+        buf = io.BytesIO()
+        board.save(buf, format="JPEG", quality=82)
+        sheets.append((buf.getvalue(), meta_list))
+    return sheets

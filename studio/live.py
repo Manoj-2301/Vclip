@@ -741,9 +741,11 @@ class Session:
             return self._verdict(verdict, f"Skipped: {st['live_per_hour']} clips this hour already")
         usage.set_context(self.job["creator"], self.job["title"] or "Live stream")
         title, up = self.job["title"], self.job["uploader"]
+        from . import campaign_rules
+        live_focus = campaign_rules.build_focus(st) if (st.get("must_include") or st.get("must_avoid")) else st.get("focus", "")
         try:
             cands, tok = brain.judge_transcript(win, ws, now, title, up, st["min_len"], st["max_len"], self.job["clips"],
-                                                n=1 if every <= 2 else 2, must=must, focus=st.get("focus", ""),
+                                                n=1 if every <= 2 else 2, must=must, focus=live_focus,
                                                 game=self._game(), timeout=config.LIVE_AI_TIMEOUT)  # Auto (0) asks for one
         except Exception as e:  # noqa: BLE001
             self.job["ai"]["last_error"] = str(e)[-200:]

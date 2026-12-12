@@ -12,6 +12,7 @@ import re
 import secrets
 import threading
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -42,7 +43,7 @@ def clean_banned_words(v) -> list:
                 break
     return out
 
-YT_SCOPES = "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly"
+YT_SCOPES = "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/youtube.force-ssl"
 IG = "https://graph.instagram.com"
 FB = "https://graph.facebook.com/v21.0"      # Instagram through Facebook login lives here
 IG_UPLOAD = "https://rupload.facebook.com/ig-api-upload/v21.0"
@@ -385,12 +386,20 @@ def _yt_token(acc) -> str:
     return acc["access_token"]
 
 
-def youtube_upload(acc, path: Path, title: str, description: str, tags: list, privacy: str):
+def _yt_iso(ts: float) -> str:
+    return datetime.fromtimestamp(float(ts), tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def youtube_upload(acc, path: Path, title: str, description: str, tags: list, privacy: str, publish_at=None):
     token = _yt_token(acc)
+    status = {"privacyStatus": privacy, "selfDeclaredMadeForKids": False, "embeddable": True,
+              "publicStatsViewable": True, "license": "youtube", "containsSyntheticMedia": False}
+    if publish_at and privacy == "public":
+        status["privacyStatus"] = "private"
+        status["publishAt"] = _yt_iso(publish_at) if isinstance(publish_at, (int, float)) else str(publish_at)
     meta = {"snippet": {"title": re.sub(r"[<>]", "", title)[:100] or "Clip", "description": re.sub(r"[<>]", "", description)[:4900],
                         "tags": tags[:15], "categoryId": "20"},
-            "status": {"privacyStatus": privacy, "selfDeclaredMadeForKids": False, "embeddable": True,
-                       "publicStatsViewable": True, "license": "youtube", "containsSyntheticMedia": False}}
+            "status": status}
     size = path.stat().st_size
     start = _check(httpx.post("https://www.googleapis.com/upload/youtube/v3/videos",
                               params={"uploadType": "resumable", "part": "snippet,status"}, json=meta,
@@ -401,6 +410,25 @@ def youtube_upload(acc, path: Path, title: str, description: str, tags: list, pr
                                 headers={"Authorization": f"Bearer {token}", "Content-Type": "video/mp4"}, timeout=900),
                       "Uploading to YouTube").json()
     return done["id"], f"https://www.youtube.com/shorts/{done['id']}"
+
+
+def youtube_reschedule(acc, video_id: str, publish_at=None):
+    """Update a scheduled YouTube upload's publishAt time, or publish immediately when publish_at is None."""
+    status = {"privacyStatus": "private", "publishAt": _yt_iso(publish_at)} if publish_at else {"privacyStatus": "public"}
+    _check(httpx.put("https://www.googleapis.com/youtube/v3/videos",
+                     params={"part": "status"}, json={"id": video_id, "status": status},
+                     headers={"Authorization": f"Bearer {_yt_token(acc)}"}, timeout=30),
+           "Updating YouTube schedule")
+
+
+def youtube_delete(acc, video_id: str) -> bool:
+    """Delete an unpublished scheduled YouTube upload. Returns True if removed or already gone."""
+    r = httpx.delete("https://www.googleapis.com/youtube/v3/videos",
+                     params={"id": video_id}, headers={"Authorization": f"Bearer {_yt_token(acc)}"}, timeout=30)
+    if r.status_code == 404:
+        return True
+    _check(r, "Deleting scheduled YouTube video")
+    return True
 
 
 def youtube_states(acc, ids: list) -> dict:

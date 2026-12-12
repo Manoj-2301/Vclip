@@ -37,6 +37,7 @@ DEFAULTS = {"name": "", "channel": "", "style": "bounce", "layout": "blur", "cap
             "cap_lang": "", "quality": 720, "banned_words": []}
 LOGO_POS = ("tl", "tc", "tr", "bl", "bc", "br", "full")
 LOGO_TYPES = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp4", ".mov", ".webm")
+AUDIO_TYPES = (".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac")
 PLATFORMS = ("youtube", "twitch", "kick")
 
 
@@ -161,12 +162,15 @@ def brief_tags(text: str) -> list:
 
 
 RULE_NUM = {"min_len": (5, 120), "max_len": (10, 180), "max_clips": (1, 20), "live_per_hour": (1, 60), "min_score": (0, 100)}
-RULE_KEYS = tuple(RULE_NUM) + ("style", "layout", "focus")
+RULE_KEYS = tuple(RULE_NUM) + ("style", "layout", "focus", "must_include", "must_avoid", "banned_words",
+                               "required_mentions", "aspect", "logo_required", "allow_bg_music", "audio_mode",
+                               "sfx_vol", "allow_voiceover", "visual_only", "no_tagging", "official_audio",
+                               "checklist", "rule_source")
 
 
 def _rules(r, base: dict) -> dict:
     """A campaign's result rules, tidied. Anything missing or broken comes from `base` (the creator's settings)."""
-    from . import render
+    from . import accounts, campaign_rules, render
     r = r if isinstance(r, dict) else {}
     out = {}
     for k, (lo, hi) in RULE_NUM.items():
@@ -176,7 +180,27 @@ def _rules(r, base: dict) -> dict:
             out[k] = max(lo, min(hi, int(base.get(k, DEFAULTS[k]))))
     out["style"] = r.get("style") if r.get("style") in render.STYLES else base.get("style") if base.get("style") in render.STYLES else DEFAULTS["style"]
     out["layout"] = r.get("layout") if r.get("layout") in render.LAYOUTS else base.get("layout") if base.get("layout") in render.LAYOUTS else DEFAULTS["layout"]
-    out["focus"] = re.sub(r"\s+", " ", re.sub(r"[\x00-\x1f\x7f<>{}]+", " ", str(r.get("focus") or ""))).strip()[:300]
+    out["focus"] = re.sub(r"\s+", " ", re.sub(r"[\x00-\x1f\x7f<>{}]+", " ", str(r.get("focus") or base.get("focus") or ""))).strip()[:1000]
+    out["must_include"] = campaign_rules._clean_list(r.get("must_include", base.get("must_include", [])), 8, 120)
+    out["must_avoid"] = campaign_rules._clean_list(r.get("must_avoid", base.get("must_avoid", [])), 8, 120)
+    out["banned_words"] = accounts.clean_banned_words(r.get("banned_words", base.get("banned_words", [])))
+    out["no_tagging"] = bool(r.get("no_tagging", base.get("no_tagging", False)))
+    out["required_mentions"] = [] if out["no_tagging"] else campaign_rules._clean_mentions(r.get("required_mentions", base.get("required_mentions", [])))
+    asp = str(r.get("aspect") if "aspect" in r else base.get("aspect", "") or "").strip()
+    out["aspect"] = asp if asp in templates.ASPECTS else ""
+    out["logo_required"] = bool(r.get("logo_required", base.get("logo_required", False)))
+    out["allow_bg_music"] = bool(r.get("allow_bg_music", base.get("allow_bg_music", True)))
+    am = str(r.get("audio_mode") if "audio_mode" in r else base.get("audio_mode", "original") or "original").strip()
+    out["audio_mode"] = am if am in campaign_rules.AUDIO_MODES else "original"
+    try:
+        out["sfx_vol"] = max(0, min(100, int(float(r.get("sfx_vol", base.get("sfx_vol", 15 if out["audio_mode"] in ("sfx_plus_music", "sfx_only") else 100))))))
+    except (TypeError, ValueError):
+        out["sfx_vol"] = 15 if out["audio_mode"] in ("sfx_plus_music", "sfx_only") else 100
+    out["allow_voiceover"] = bool(r.get("allow_voiceover", base.get("allow_voiceover", True)))
+    out["visual_only"] = bool(r.get("visual_only", base.get("visual_only", False)))
+    out["official_audio"] = bool(r.get("official_audio", base.get("official_audio", False)))
+    out["checklist"] = campaign_rules._clean_list(r.get("checklist", base.get("checklist", [])), 12, 140)
+    out["rule_source"] = campaign_rules._clean_line(r.get("rule_source", base.get("rule_source", "")), 300)
     if out["min_len"] >= out["max_len"]:
         out["min_len"] = max(5, out["max_len"] - 5)
     return out
@@ -187,6 +211,10 @@ def settings_for(c: dict, key="") -> dict:
     e = campaign(c, key) if key else None
     out = {**c, **e["rules"]} if e else dict(c)
     out["template"], out["look"] = templates.pick(None, c)       # the streamer's template, worked out now (as them)
+    if e and e["rules"].get("aspect"):
+        out["look"] = {**out["look"], "aspect": e["rules"]["aspect"]}
+    if e and e["rules"].get("allow_bg_music") is False:
+        out["look"] = {**out["look"], "polish": {**(out["look"].get("polish") or {}), "music": False}}
     out["layout"] = out["look"]["layout"]
     return out
 
@@ -196,7 +224,7 @@ def _campaign(e: dict, base: dict = None):
     name = re.sub(r"\s+", " ", str(e.get("name") or "")).strip()[:120]
     if not name:
         return None
-    key, cid, url, thumb, logo = (str(e.get(k) or "").strip() for k in ("key", "id", "url", "thumb", "logo"))
+    key, cid, url, thumb, logo, audio = (str(e.get(k) or "").strip() for k in ("key", "id", "url", "thumb", "logo", "audio"))
     try:
         rate = max(0.0, min(1000.0, float(e.get("rate") or 0)))
     except (TypeError, ValueError):
@@ -208,6 +236,9 @@ def _campaign(e: dict, base: dict = None):
     brief = re.sub(r"[\x00-\x09\x0b-\x1f\x7f]+", " ", str(e.get("brief") or "").replace("\r\n", "\n").replace("\r", "\n")).strip()[:4000]
     tags = e.get("hashtags", e.get("tags"))            # "tags" is what it was called for a day
     tags = brief_tags(brief) if tags is None else tag_list(" ".join(str(t) for t in tags) if isinstance(tags, list) else str(tags))
+    rules = _rules(e.get("rules"), base or DEFAULTS)
+    if rules.get("no_tagging"):
+        tags = [] if e.get("hashtags") is None and e.get("tags") is None else tags
     return {"key": key if re.fullmatch(r"[a-z0-9]{8}", key) else secrets.token_hex(4),
             "id": cid if re.fullmatch(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", cid) else "",      # a listed campaign's id; "" when set up by hand
             "name": name, "url": url[:300] if re.fullmatch(r"https://\S{4,296}", url) else "", "rate": round(rate, 2),
@@ -217,9 +248,10 @@ def _campaign(e: dict, base: dict = None):
             "logo": logo if re.fullmatch(r"logo[\w\-]{0,20}\.\w{3,4}", logo) and Path(logo).suffix.lower() in LOGO_TYPES else "",
             "logo_pos": e.get("logo_pos") if e.get("logo_pos") in LOGO_POS else "tl",
             "logo_size": e.get("logo_size") if e.get("logo_size") in ("s", "m", "l") else "m",
+            "audio": audio if re.fullmatch(r"audio[\w\-]{0,20}\.\w{3,4}", audio) and Path(audio).suffix.lower() in AUDIO_TYPES else "",
             "overlay_text": re.sub(r"[\x00-\x1f{}\\\\]+", " ", str(e.get("overlay_text") or "")).strip()[:60],
             # what its clips should be like: length, how many, how good, captions, layout, and what to look for
-            "rules": _rules(e.get("rules"), base or DEFAULTS),
+            "rules": rules,
             "autopost": _autopost(e.get("autopost")),
             "ready": bool(e.get("ready", True))}
 
@@ -343,6 +375,11 @@ def lib_edit(key: str, data: dict):
     e = _campaign({**old, **new})
     if not e:
         raise ValueError("Give the campaign a name.")
+    if data.get("ready") is True:
+        if e["rules"].get("logo_required") and not e.get("logo"):
+            raise ValueError("Upload a campaign logo first (required by campaign rules).")
+        if e["rules"].get("audio_mode") == "sfx_plus_music" and not e.get("audio"):
+            raise ValueError("Upload the campaign music track first (required for Song + SFX mode).")
     if e["color"] < 0:
         e["color"] = old["color"]
     lst[lst.index(old)] = e
@@ -365,6 +402,8 @@ def lib_drop(key: str):
     _lib_write(lst)
     if old["logo"] and not any(e["logo"] == old["logo"] for e in lst):
         (_lib_dir() / old["logo"]).unlink(missing_ok=True)
+    if old.get("audio") and not any(e.get("audio") == old["audio"] for e in lst):
+        (_lib_dir() / old["audio"]).unlink(missing_ok=True)
     for c in all_creators():
         if key in c.get("campaign_keys", []) or c.get("campaign_use") == key:
             c["campaign_keys"] = [k for k in c["campaign_keys"] if k != key]
@@ -391,6 +430,27 @@ def lib_set_logo(key: str, filename: str) -> dict:
     e["logo"] = filename
     _lib_write(lst)
     return campaign(None, key)
+
+
+def lib_set_audio(key: str, filename: str) -> dict:
+    """Record a campaign's uploaded audio track ('' removes it)."""
+    lst = lib_all()
+    e = next((x for x in lst if x["key"] == key), None)
+    if not e:
+        raise KeyError(key)
+    if e.get("audio") and e["audio"] != filename and not any(x.get("audio") == e["audio"] for x in lst if x is not e):
+        (_lib_dir() / e["audio"]).unlink(missing_ok=True)
+    e["audio"] = filename
+    _lib_write(lst)
+    return campaign(None, key)
+
+
+def audio_path(c: dict, key):
+    e = campaign(c, key)
+    if not e or not e.get("audio"):
+        return None
+    f = _lib_dir() / e["audio"]
+    return f if f.is_file() else None
 
 
 # ---- a streamer and its campaigns: which ones it uses, and the one new clips are for
@@ -617,6 +677,12 @@ def clip_extras(c: dict, key="") -> dict:
         out["logo"] = {"path": str(f), "pos": e["logo_pos"], "size": e["logo_size"]}
     if e and e["overlay_text"]:
         out["note"] = e["overlay_text"]
+    af = audio_path(c, key)
+    r = (e or {}).get("rules") or {}
+    if af and r.get("audio_mode") == "sfx_plus_music":
+        out["campaign_music"] = str(af)
+    if r.get("audio_mode") in ("sfx_plus_music", "sfx_only", "mute_all"):
+        out["source_vol"] = 0.0 if r.get("audio_mode") == "mute_all" else max(0.0, min(1.0, float(r.get("sfx_vol", 15)) / 100.0))
     return out
 
 

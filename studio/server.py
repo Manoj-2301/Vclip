@@ -4,6 +4,7 @@ Public pages:  /  /login  /signup          The app:  /app  (signed-in users only
 Everything under /api, /media and /oauth needs a session, except /api/auth/* and /api/public."""
 import hashlib
 import hmac
+import importlib
 import ipaddress
 import json
 import os
@@ -23,7 +24,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 
 from . import admin as admins
 from . import campaigns, discover
-from . import account, load, shortcut, updates
+from . import account, campaign_rules, load, shortcut, updates
 from . import (accounts, ai, alerts, auth, brain, config, creators, ctx, db, jobs, live, media, posting,
                profiles, render, safe, templates, transcribe, usage)
 
@@ -136,12 +137,14 @@ class Gate:
                 if path == "/api/upload" or piece else 256 * 1024
             if method == "POST" and path == "/api/templates/music":
                 cap = 26 * 1024 * 1024
-            if method == "POST" and path.endswith("/logo") and path.startswith(("/api/my-campaigns/", "/api/creators/")):
-                cap = 26 * 1024 * 1024          # a campaign's logo: a picture, a GIF or a short video (MAX_LOGO_MB)
+            if method == "POST" and path == "/api/my-campaigns/import-rules":
+                cap = 16 * 1024 * 1024
+            if method == "POST" and path.endswith(("/logo", "/audio")) and path.startswith(("/api/my-campaigns/", "/api/creators/")):
+                cap = 26 * 1024 * 1024          # campaign logo or audio track (25 MB)
             try:
                 if int(req.headers.get("content-length") or 0) > cap:
                     return await deny(413, f"That file is too big. The limit is {config.MAX_UPLOAD_MB} MB." if path == "/api/upload"
-                                      else "That logo is too big. The limit is 25 MB." if path.endswith("/logo") else "That request is too large.")
+                                      else "That file is too big. The limit is 25 MB." if path.endswith(("/logo", "/audio")) else "That request is too large.")
             except ValueError:
                 return await deny(400, "Bad request.")
             seen, inner_receive = 0, receive
@@ -508,6 +511,7 @@ _LEGAL_HTML = ""
 
 
 _APP_CACHE: dict = {}
+_APP_LOCK = threading.Lock()
 
 
 @app.get("/app")
@@ -516,9 +520,15 @@ def app_page(rest: str = ""):
     """Every app address (/app/videos, /app/creators/<id>/setup ...) is the same page; it shows the right view."""
     from . import ui_patch
     f = WEB / "index.html"
-    m = f.stat().st_mtime_ns
+    pf = Path(ui_patch.__file__)
+    m = (f.stat().st_mtime_ns, pf.stat().st_mtime_ns)
     if _APP_CACHE.get("m") != m:
-        _APP_CACHE.update(m=m, html=ui_patch.apply(f.read_text(encoding="utf-8")))
+        with _APP_LOCK:
+            if _APP_CACHE.get("m") != m:
+                if _APP_CACHE.get("pm") is not None and _APP_CACHE.get("pm") != m[1]:
+                    importlib.invalidate_caches()
+                    ui_patch = importlib.reload(ui_patch)
+                _APP_CACHE.update(m=m, pm=m[1], html=ui_patch.apply(f.read_text(encoding="utf-8")))
     return HTMLResponse(_APP_CACHE["html"], headers={"Cache-Control": "private, no-cache"})
 
 
@@ -1264,6 +1274,42 @@ def clip_anyway(jid: str):
     return jobs.public(job)
 
 
+@app.post("/api/jobs/{jid}/search")
+def search_job(jid: str, body: dict = Body(...)):
+    """Find moments matching a query in an already-processed video without re-transcribing it."""
+    job = jobs.get(jid)
+    if not job:
+        raise HTTPException(404, "No such video")
+    if job.get("kind") == "live":
+        raise HTTPException(400, "For live recordings, wait until the recording finishes or open the finished video.")
+    if job["status"] in ("queued", "running", "live"):
+        raise HTTPException(400, "This video is still being worked on.")
+    if not (jobs.job_dir(jid) / "words.json").is_file():
+        raise HTTPException(400, "This video has no transcript to search. Add the video again with your search.")
+    if (job.get("source") or {}).get("type") != "url" and not jobs._source_files(job):
+        raise HTTPException(400, "The original upload is no longer on our server. Upload the video again to search it.")
+    cleaned = jobs.clean_options({k: body.get(k) for k in ("query", "deep_scan", "max_clips", "min_len", "max_len") if body.get(k) is not None})
+    q = str(cleaned.get("query") or "").strip()
+    if len(q) < 2:
+        raise HTTPException(400, "Type what moment to search for (e.g. speed backflip).")
+    _job_slots()
+    _need_ai()
+    job["options"]["query"] = q
+    if "deep_scan" in cleaned:
+        job["options"]["deep_scan"] = cleaned["deep_scan"]
+    for k in ("max_clips", "min_len", "max_len"):
+        if k in cleaned:
+            job["options"][k] = cleaned[k]
+    if job["options"].get("min_len", 20) >= job["options"].get("max_len", 60):
+        job["options"]["min_len"] = max(5, int(job["options"].get("max_len", 60)) - 5)
+    job["options"]["search_only"] = True
+    job["options"].pop("force", None)
+    job.update(status="queued", stage=f'Waiting to search "{q}"', progress=0.0, error=None)
+    jobs.enqueue(job)
+    creators.log(job["creator"], f'Searched "{q}" in: {job.get("title") or "a video"}') if job.get("creator") else None
+    return jobs.public(job)
+
+
 @app.post("/api/jobs/{jid}/clips/{cid}/render")
 def rerender(jid: str, cid: str, body: dict = Body(...)):
     job = _job_or_404(jid)
@@ -1899,6 +1945,49 @@ def my_campaigns():
     return {"campaigns": creators.lib_all(), "usage": _usage()}
 
 
+@app.post("/api/my-campaigns/import-rules")
+async def my_campaign_import_rules(request: Request):
+    """Extract clipping & posting rules from an uploaded PDF, public rule URL, or pasted text."""
+    _throttle("ccamp:" + ctx.uid(), 30, 600)
+    ctype = (request.headers.get("content-type") or "").lower()
+    raw_pdf, url, text = b"", "", ""
+    fname = ""
+    if "multipart/form-data" in ctype:
+        form = await request.form()
+        f = form.get("file")
+        if f is not None and hasattr(f, "read"):
+            fname = Path(getattr(f, "filename", "") or "rules.pdf").name
+            raw_pdf = await f.read()
+        url = str(form.get("url") or "").strip()
+        text = str(form.get("text") or "").strip()
+    else:
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        url = str((body or {}).get("url") or "").strip()
+        text = str((body or {}).get("text") or "").strip()
+
+    def _work():
+        if raw_pdf:
+            extracted = campaign_rules.extract_pdf_text(raw_pdf)
+            src_label = f"PDF: {fname}"
+        elif url:
+            extracted, _final_url = campaign_rules.extract_url_text(url)
+            src_label = url
+        else:
+            extracted = text
+            src_label = "Pasted rules"
+        return campaign_rules.parse_rules(extracted, source_label=src_label)
+
+    try:
+        return await run_in_threadpool(_work)
+    except ValueError as er:
+        raise HTTPException(400, str(er))
+    except Exception as er:  # noqa: BLE001
+        raise HTTPException(400, f"Could not read rules: {safe.friendly(er, 200)}")
+
+
 @app.post("/api/my-campaigns")
 def my_campaign_add(body: dict = Body(...)):
     """A campaign joins My campaigns: a listed one by "id" (its name, link, pay and brief filled in), or one set up
@@ -2109,6 +2198,42 @@ def my_campaign_logo_remove(key: str):
     _campaign_or_404("", key)
     creators.set_logo("", key, "")
     return creators.campaign(None, key)
+
+
+@app.post("/api/my-campaigns/{key}/audio")
+async def my_campaign_audio(key: str, file: UploadFile = File(...)):
+    """Upload a campaign audio track (MP3, WAV, M4A, AAC, OGG, FLAC) up to 25 MB."""
+    _throttle("campaud:" + ctx.uid(), 20, 600)
+    _campaign_or_404("", key)
+    ext = Path(file.filename or "").suffix.lower()
+    if ext not in creators.AUDIO_TYPES:
+        raise HTTPException(400, "Upload an MP3, WAV, M4A, AAC, OGG, or FLAC audio file.")
+    dest = creators.lib_logo_dir() / f"audio-{key}{ext}"
+    tmp = dest.with_suffix(ext + ".part")
+    size = 0
+    try:
+        with tmp.open("wb") as f:
+            while chunk := await file.read(1 << 20):
+                size += len(chunk)
+                if size > MAX_LOGO_MB * 1024 * 1024:
+                    raise HTTPException(413, f"That audio file is too big. The limit is {MAX_LOGO_MB} MB.")
+                f.write(chunk)
+        def has_audio(path):
+            out = media.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_type",
+                             "-of", "json", str(path)])
+            return bool(json.loads(out).get("streams"))
+        if not await run_in_threadpool(has_audio, tmp):
+            raise HTTPException(400, "That file has no readable audio stream.")
+        tmp.replace(dest)
+    finally:
+        tmp.unlink(missing_ok=True)
+    return creators.lib_set_audio(key, dest.name)
+
+
+@app.delete("/api/my-campaigns/{key}/audio")
+def my_campaign_audio_remove(key: str):
+    _campaign_or_404("", key)
+    return creators.lib_set_audio(key, "")
 
 
 @app.get("/api/my-campaigns/{key}/logo")
@@ -2506,19 +2631,65 @@ def apps_put(request: Request, body: dict = Body(...)):
         raise HTTPException(400, str(e))
 
 
+@app.post("/api/posts/best-time")
+def best_post_time(body: dict = Body(...)):
+    job = jobs.get(str(body.get("job")))
+    clip = next((c for c in job["clips"] if c["id"] == body.get("clip")), None) if job else None
+    tz_off = body.get("tz_offset")
+    try:
+        tz_off = int(tz_off) if tz_off is not None else None
+    except (TypeError, ValueError):
+        tz_off = None
+    accs = [str(a) for a in (body.get("accounts") or [])][:20]
+    return posting.best_time(accs, job=job, clip=clip, tz_offset_min=tz_off, tz_name=str(body.get("tz_name") or ""))
+
+
 @app.post("/api/posts")
 def add_posts(body: dict = Body(...)):
     job = jobs.get(str(body.get("job")))
     clip = next((c for c in job["clips"] if c["id"] == body.get("clip")), None) if job else None
     if not clip or clip.get("status") != "done":
         raise HTTPException(404, "That clip is not ready")
+    tz_off = body.get("tz_offset")
     try:
-        made = posting.enqueue(job, clip, [str(a) for a in body.get("accounts", [])][:20], now=bool(body.get("now")), at=body.get("at"), day=body.get("day"))
+        tz_off = int(tz_off) if tz_off is not None else None
+    except (TypeError, ValueError):
+        tz_off = None
+    at = "auto" if body.get("auto") else body.get("at")
+    try:
+        made = posting.enqueue(job, clip, [str(a) for a in body.get("accounts", [])][:20], now=bool(body.get("now")),
+                               at=at, day=None if at == "auto" else body.get("day"), tz_offset_min=tz_off)
     except ValueError as e:
         raise HTTPException(400, str(e))
     if not made:
         raise HTTPException(400, "Nothing was queued. Pick at least one account this clip has not already gone to.")
-    return {"queued": len(made), "paused": accounts.settings()["paused"]}
+    return {"queued": len(made), "paused": accounts.settings()["paused"], "due_at": made[0]["due_at"] if made else None}
+
+
+@app.post("/api/jobs/{jid}/schedule-all")
+def schedule_all_job(jid: str, body: dict = Body(...)):
+    """Automatically schedule all finished clips of a video across peak view times or fixed spacing."""
+    job = jobs.get(jid)
+    if not job:
+        raise HTTPException(404, "No such video")
+    tz_off = body.get("tz_offset")
+    try:
+        tz_off = int(tz_off) if tz_off is not None else None
+    except (TypeError, ValueError):
+        tz_off = None
+    accs = [str(a) for a in (body.get("accounts") or [])][:20]
+    mode = "spread" if body.get("mode") == "spread" else "ai"
+    try:
+        gap_min = int(body.get("gap_min") or 180)
+    except (TypeError, ValueError):
+        gap_min = 180
+    clip_ids = [str(x) for x in (body.get("clips") or [])] or None
+    try:
+        res = posting.enqueue_batch(job, accs, mode=mode, gap_min=gap_min,
+                                    tz_offset_min=tz_off, tz_name=str(body.get("tz_name") or ""), clip_ids=clip_ids)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {**res, "paused": accounts.settings()["paused"]}
 
 
 @app.get("/api/schedule")
@@ -2540,12 +2711,12 @@ def move_post(pid: str, body: dict = Body(...)):
 @app.post("/api/posts/{pid}/{action}")
 def post_action(pid: str, action: str):
     try:
-        {"cancel": posting.cancel, "retry": posting.retry, "now": posting.post_now}[action](pid)
+        res = {"cancel": posting.cancel, "retry": posting.retry, "now": posting.post_now}[action](pid)
     except KeyError:
         raise HTTPException(404)
     except ValueError as e:
         raise HTTPException(400, str(e))
-    return {"ok": True}
+    return {"ok": True, **(res if isinstance(res, dict) else {})}
 
 
 @app.post("/api/alerts/test")
